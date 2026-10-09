@@ -218,3 +218,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# NeuroVision
+.idea/
+videos/
+models/*.task
+*.csv
