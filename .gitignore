@@ -224,3 +224,6 @@ __marimo__/
 videos/
 models/*.task
 *.csv
+
+docs/
+CLAUDE.md
