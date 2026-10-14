@@ -1,14 +1,13 @@
 import math
 
-from config import (HEAD_FILTER_BETA, HEAD_FILTER_MIN_CUTOFF, HEAD_MIN_AMPLITUDE,
-                    HEAD_RETURN_FRACTION, HEAD_RETURN_TIMEOUT_MS, HEAD_SPEED_END,
+from config import (HEAD_BLOCK_HOLD_MS, HEAD_FILTER_BETA, HEAD_FILTER_MIN_CUTOFF,
+                    HEAD_MIN_AMPLITUDE, HEAD_NEUTRAL_TAU_S, HEAD_SPEED_END,
                     HEAD_SPEED_START)
 from events import Event
 from filters import OneEuroFilter
 
-# Estados da cabeça. Um movimento brusco é:
-# NEUTRO -> INICIADO -> (pico: conta 1) -> RETORNO -> NEUTRO
-NEUTRAL, STARTED, RETURNING = "NEUTRO", "INICIADO", "RETORNO"
+# Estados da cabeça: NEUTRO -> INICIADO -> (pico: conta ou não) -> NEUTRO
+NEUTRAL, STARTED = "NEUTRO", "INICIADO"
 
 # Para cada eixo: nome da direção quando o ângulo sobe e quando desce.
 # "left"/"right" e os lados da inclinação são os da própria pessoa.
@@ -30,29 +29,30 @@ def head_angles(matrix):
 
 
 class HeadDetector:
-    def __init__(self):
+    def __init__(self, neutral):
         self.filters = {axis: OneEuroFilter(HEAD_FILTER_MIN_CUTOFF, HEAD_FILTER_BETA)
                         for axis in DIRECTIONS}
-        self.angles = {}                                # ângulos filtrados
+        # Posição de repouso da cabeça em cada eixo. Começa com o valor medido
+        # na calibração e vai se ajustando devagar.
+        self.neutral = dict(neutral)
+        self.angles = {}                                  # ângulos filtrados
         self.speeds = {axis: 0.0 for axis in DIRECTIONS}  # graus por segundo
         self.last_ms = None
         self.state = NEUTRAL
         self.excursion = 0.0
+        self.block_until_ms = 0.0
         self.counts = {name: 0 for names in DIRECTIONS.values() for name in names}
 
-    @property
-    def moving(self):
-        # Verdadeiro durante um movimento brusco já confirmado pela amplitude.
-        # Usado para bloquear a contagem de piscadas.
-        if self.state == STARTED:
-            return self.excursion >= HEAD_MIN_AMPLITUDE
-        return self.state == RETURNING
+    def blocks_blinks(self, timestamp_ms):
+        # Verdadeiro durante um movimento rápido e um pouco depois dele.
+        return timestamp_ms <= self.block_until_ms
 
     def update(self, timestamp_ms, raw_angles):
         # 1) Filtra os ângulos e só depois calcula a velocidade.
         previous = self.angles
         self.angles = {axis: self.filters[axis].update(timestamp_ms / 1000, raw_angles[axis])
                        for axis in DIRECTIONS}
+        dt = 0.0
         if previous and timestamp_ms > self.last_ms:
             dt = (timestamp_ms - self.last_ms) / 1000
             self.speeds = {axis: (self.angles[axis] - previous[axis]) / dt
@@ -75,6 +75,12 @@ class HeadDetector:
                 self.start_angle = previous[axis]
                 self.peak_speed = 0.0
                 self.excursion = 0.0
+            elif abs(self.speeds[axis]) < HEAD_SPEED_END:
+                # Cabeça parada: o neutro anda um pouquinho na direção da
+                # posição atual (média móvel lenta).
+                weight = min(1.0, dt / HEAD_NEUTRAL_TAU_S)
+                for a in DIRECTIONS:
+                    self.neutral[a] += weight * (self.angles[a] - self.neutral[a])
 
         if self.state == STARTED:
             # Velocidade e deslocamento no sentido do movimento.
@@ -82,30 +88,22 @@ class HeadDetector:
             self.peak_speed = max(self.peak_speed, speed)
             self.excursion = max(self.excursion,
                                  (self.angles[self.axis] - self.start_angle) * self.sign)
-            if speed < HEAD_SPEED_END:
-                # Parou ou inverteu: chegou ao pico. A amplitude confirma.
-                if self.excursion >= HEAD_MIN_AMPLITUDE:
-                    events.append(self._emit(timestamp_ms))
-                    self.state = RETURNING
-                    self.peak_ms = timestamp_ms
-                else:
-                    self.state = NEUTRAL  # rápido mas curto demais: não conta
+            if self.excursion >= HEAD_MIN_AMPLITUDE:
+                self.block_until_ms = timestamp_ms + HEAD_BLOCK_HOLD_MS
 
-        elif self.state == RETURNING:
-            # A volta não pode virar um segundo evento na direção oposta.
-            # Só aceita movimento novo quando a cabeça já voltou boa parte do
-            # caminho E parou, ou quando passou o tempo limite (a pessoa pode
-            # ter ficado na posição nova, sem voltar).
-            remaining = abs(self.angles[self.axis] - self.start_angle)
-            returned = remaining <= self.excursion * HEAD_RETURN_FRACTION
-            stopped = abs(self.speeds[self.axis]) < HEAD_SPEED_END
-            timed_out = timestamp_ms - self.peak_ms >= HEAD_RETURN_TIMEOUT_MS
-            if (returned and stopped) or timed_out:
+            if speed < HEAD_SPEED_END:
+                # Parou ou inverteu: chegou ao pico. Só conta se a cabeça
+                # terminou LONGE do neutro, no sentido do movimento. Se
+                # terminou perto do neutro, era a volta de outro movimento.
+                away = (self.angles[self.axis] - self.neutral[self.axis]) * self.sign
+                amplitude = min(self.excursion, away)
+                if amplitude >= HEAD_MIN_AMPLITUDE:
+                    events.append(self._emit(timestamp_ms, amplitude))
                 self.state = NEUTRAL
 
         return events
 
-    def _emit(self, timestamp_ms):
+    def _emit(self, timestamp_ms, amplitude):
         positive, negative = DIRECTIONS[self.axis]
         direction = positive if self.sign > 0 else negative
         self.counts[direction] += 1
@@ -114,6 +112,6 @@ class HeadDetector:
             direction=direction,
             timestamp_ms=self.start_ms,
             duration_ms=timestamp_ms - self.start_ms,
-            amplitude=self.excursion,
+            amplitude=amplitude,
             peak_velocity=self.peak_speed,
         )

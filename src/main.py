@@ -79,7 +79,7 @@ def main():
             state_left = state_right = event_name = ""
             head_speed = head_state = head_event = ""
             if calibrating:
-                calibrator.update(timestamp_ms, ear_left, ear_right)
+                calibrator.update(timestamp_ms, ear_left, ear_right, angles)
                 if calibrator.done:
                     print(f"Calibrado. Olho aberto: esq {calibrator.left.open_ear:.3f}"
                           f"  dir {calibrator.right.open_ear:.3f}"
@@ -88,7 +88,8 @@ def main():
                     # O detector de piscadas nasce já com os valores deste usuário.
                     blink_detector = BlinkDetector(calibrator.left.open_ear,
                                                    calibrator.right.open_ear)
-                    head_detector = HeadDetector()
+                    # O de cabeça nasce com a posição de repouso medida.
+                    head_detector = HeadDetector(calibrator.neutral)
             else:
                 # A cabeça vem primeiro: o resultado dela decide se as
                 # piscadas ficam bloqueadas neste frame.
@@ -100,8 +101,9 @@ def main():
                 head_speed = f"{max(abs(s) for s in head_detector.speeds.values()):.1f}"
                 head_state = head_detector.state
 
+                blocked = head_detector.blocks_blinks(timestamp_ms)
                 for event in blink_detector.update(timestamp_ms, ear_left, ear_right,
-                                                   blocked=head_detector.moving):
+                                                   blocked=blocked):
                     event_name = event.direction
                     print(f"Piscada {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
                           f" | duração {event.duration_ms:.0f} ms"

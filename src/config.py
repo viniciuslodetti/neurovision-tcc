@@ -25,10 +25,14 @@ HEAD_FILTER_BETA = 0.05
 # Começa quando a velocidade passa de START e termina quando cai abaixo de END.
 HEAD_SPEED_START = 100
 HEAD_SPEED_END = 30
-# Deslocamento mínimo para contar. Abaixo disso é rápido mas pequeno demais.
-HEAD_MIN_AMPLITUDE = 8
+# Deslocamento mínimo, em relação ao neutro, para contar. Abaixo disso é
+# rápido mas pequeno demais.
+HEAD_MIN_AMPLITUDE = 12
 
-# Depois do pico, só aceita um novo movimento quando a cabeça voltou até
-# sobrar esta fração do deslocamento e parou, ou quando passa o tempo limite.
-HEAD_RETURN_FRACTION = 0.3
-HEAD_RETURN_TIMEOUT_MS = 1000
+# Tempo, em segundos, que o neutro leva para se ajustar a uma posição nova
+# com a cabeça parada. Alto de propósito: o neutro deve mudar devagar.
+HEAD_NEUTRAL_TAU_S = 10
+
+# As piscadas ficam bloqueadas durante um movimento rápido e por este tempo
+# depois dele, em ms.
+HEAD_BLOCK_HOLD_MS = 200

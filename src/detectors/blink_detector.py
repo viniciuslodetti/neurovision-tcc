@@ -38,8 +38,10 @@ class Blink:
     # Uma piscada completa de UM olho, antes de decidir esquerda/direita/ambos.
     start_ms: float
     end_ms: float
-    min_ratio: float   # menor abertura atingida (1 = aberto, 0 = fechado)
-    peak_speed: float  # maior velocidade de fechamento, em fração por segundo
+    closed_start_ms: float  # primeiro instante com o olho fechado de fato
+    closed_end_ms: float    # último instante com o olho fechado de fato
+    min_ratio: float        # menor abertura atingida (1 = aberto, 0 = fechado)
+    peak_speed: float       # maior velocidade de fechamento, em fração por segundo
 
 
 class EyeStateMachine:
@@ -76,11 +78,15 @@ class EyeStateMachine:
         if self.state == CLOSING:
             if ratio < BLINK_CLOSED_RATIO:
                 self.state = CLOSED
+                self.closed_start_ms = timestamp_ms
             elif ratio >= BLINK_START_RATIO:
                 self.state = OPEN  # voltou sem fechar: não é piscada
 
-        if self.state == CLOSED and ratio >= BLINK_CLOSED_RATIO:
-            self.state = OPENING
+        if self.state == CLOSED:
+            if ratio >= BLINK_CLOSED_RATIO:
+                self.state = OPENING
+            else:
+                self.closed_end_ms = timestamp_ms
 
         if self.state == OPENING:
             if ratio >= BLINK_START_RATIO:
@@ -88,10 +94,12 @@ class EyeStateMachine:
                 # Piscada é rápida. Fechamento lento (apertar os olhos, olhar
                 # para baixo) completa a volta mas não conta.
                 if self.peak_speed >= BLINK_MIN_SPEED:
-                    return Blink(self.start_ms, timestamp_ms, self.min_ratio, self.peak_speed)
+                    return Blink(self.start_ms, timestamp_ms, self.closed_start_ms,
+                                 self.closed_end_ms, self.min_ratio, self.peak_speed)
                 return None
             if ratio < BLINK_CLOSED_RATIO:
                 self.state = CLOSED  # fechou de novo antes de abrir
+                self.closed_end_ms = timestamp_ms
 
         return None
 
@@ -123,13 +131,17 @@ class BlinkDetector:
         events = []
         if len(self.pending) == 2:
             left, right = self.pending["left"], self.pending["right"]
-            if left.start_ms <= right.end_ms and right.start_ms <= left.end_ms:
-                # Os dois olhos estiveram fechados ao mesmo tempo: um evento só.
+            if (left.closed_start_ms <= right.closed_end_ms
+                    and right.closed_start_ms <= left.closed_end_ms):
+                # Os dois olhos estiveram FECHADOS ao mesmo tempo: um evento só.
+                # Compara só o trecho fechado de fato, porque depois de piscar
+                # um olho pode demorar a reabrir por completo enquanto o outro
+                # já está piscando.
                 events.append(self._emit("both", [left, right]))
                 self.pending.clear()
             else:
-                # Piscadas separadas no tempo: sai a mais antiga.
-                side = "left" if left.end_ms < right.end_ms else "right"
+                # Piscadas separadas no tempo: sai a que fechou primeiro.
+                side = "left" if left.closed_start_ms < right.closed_start_ms else "right"
                 events.append(self._emit(side, [self.pending.pop(side)]))
         elif len(self.pending) == 1:
             side, blink = next(iter(self.pending.items()))

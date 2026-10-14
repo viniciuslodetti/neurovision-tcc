@@ -29,11 +29,13 @@ class Calibrator:
         self.elapsed_ms = 0
         self.left_samples = []
         self.right_samples = []
+        self.angle_samples = {"yaw": [], "pitch": [], "roll": []}
         self.done = False
-        self.left = None   # EyeBaseline do olho esquerdo, quando terminar
-        self.right = None  # EyeBaseline do olho direito, quando terminar
+        self.left = None     # EyeBaseline do olho esquerdo, quando terminar
+        self.right = None    # EyeBaseline do olho direito, quando terminar
+        self.neutral = None  # posição de repouso da cabeça, quando terminar
 
-    def update(self, timestamp_ms, ear_left, ear_right):
+    def update(self, timestamp_ms, ear_left, ear_right, angles):
         # O relógio começa no primeiro frame com rosto.
         if self.start_ms is None:
             self.start_ms = timestamp_ms
@@ -41,8 +43,14 @@ class Calibrator:
 
         self.left_samples.append(ear_left)
         self.right_samples.append(ear_right)
+        for axis in self.angle_samples:
+            self.angle_samples[axis].append(angles[axis])
 
         if self.elapsed_ms >= self.duration_ms and len(self.left_samples) >= MIN_SAMPLES:
             self.left = summarize(self.left_samples)
             self.right = summarize(self.right_samples)
+            # Mediana e não média: se a cabeça se mexer durante a calibração,
+            # esses momentos não puxam o neutro para o lado.
+            self.neutral = {axis: float(np.median(samples))
+                            for axis, samples in self.angle_samples.items()}
             self.done = True
