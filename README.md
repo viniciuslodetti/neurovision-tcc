@@ -42,6 +42,11 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
   calculada com o tempo real de cada frame. O movimento começa quando a
   velocidade passa de um limite e só é contado se a cabeça terminar longe da
   posição de repouso. Por isso a volta ao centro não vira um segundo evento.
+- **Ombros:** o Pose Landmarker acha os dois ombros. A altura de cada um é
+  medida em relação à própria posição de repouso, em fração da largura entre
+  os ombros. Funciona como a cabeça (velocidade dispara, amplitude confirma)
+  e conta esquerdo, direito ou os dois juntos como um evento só. Fica
+  bloqueado durante movimento rápido da cabeça.
 - **Saída:** contadores na tela, eventos no terminal e um CSV com uma linha
   por frame em `logs/`, para análise e gráficos.
 
@@ -50,9 +55,11 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/main.py` | junta tudo: lê o vídeo e chama os outros. Não faz contas |
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
+| `src/vision/pose_tracker.py` | fala com o MediaPipe e devolve os pontos do corpo |
 | `src/vision/drawing.py` | desenha os pontos na imagem |
 | `src/detectors/blink_detector.py` | mede a abertura dos olhos e conta piscadas |
 | `src/detectors/head_detector.py` | mede os ângulos da cabeça e conta movimentos rápidos |
+| `src/detectors/shoulder_detector.py` | mede a altura dos ombros e conta quando sobem |
 | `src/calibration/calibrator.py` | mede o que é normal para o usuário |
 | `src/filters.py` | One Euro Filter, que tira o tremor dos ângulos |
 | `src/events.py` | o formato comum de um evento contado |
@@ -66,12 +73,15 @@ py -3.11 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### Modelo do MediaPipe
+### Modelos do MediaPipe
 
-Os arquivos `.task` não ficam no git. Baixe o Face Landmarker e salve em
-`models/face_landmarker.task`:
+Os arquivos `.task` não ficam no git. Baixe os dois e salve em `models/`
+com estes nomes:
 
-https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+- `models/face_landmarker.task`:
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+- `models/pose_landmarker.task` (variante *full*):
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
 
 ## Uso
 
