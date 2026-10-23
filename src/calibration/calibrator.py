@@ -30,12 +30,17 @@ class Calibrator:
         self.left_samples = []
         self.right_samples = []
         self.angle_samples = {"yaw": [], "pitch": [], "roll": []}
+        self.shoulder_samples = ([], [])
         self.done = False
         self.left = None     # EyeBaseline do olho esquerdo, quando terminar
         self.right = None    # EyeBaseline do olho direito, quando terminar
         self.neutral = None  # posição de repouso da cabeça, quando terminar
+        # Altura de repouso (y em pixels) do ombro esquerdo e do direito.
+        # Fica None se os ombros não apareceram; o detector usa então a
+        # primeira medida.
+        self.shoulder_neutral = (None, None)
 
-    def update(self, timestamp_ms, ear_left, ear_right, angles):
+    def update(self, timestamp_ms, ear_left, ear_right, angles, shoulders):
         # O relógio começa no primeiro frame com rosto.
         if self.start_ms is None:
             self.start_ms = timestamp_ms
@@ -45,6 +50,9 @@ class Calibrator:
         self.right_samples.append(ear_right)
         for axis in self.angle_samples:
             self.angle_samples[axis].append(angles[axis])
+        if shoulders is not None:  # o corpo pode não estar visível neste frame
+            self.shoulder_samples[0].append(shoulders[0])
+            self.shoulder_samples[1].append(shoulders[1])
 
         if self.elapsed_ms >= self.duration_ms and len(self.left_samples) >= MIN_SAMPLES:
             self.left = summarize(self.left_samples)
@@ -53,4 +61,9 @@ class Calibrator:
             # esses momentos não puxam o neutro para o lado.
             self.neutral = {axis: float(np.median(samples))
                             for axis, samples in self.angle_samples.items()}
+            if self.shoulder_samples[0]:
+                # Mediana pelo mesmo motivo: um movimento durante a
+                # calibração não desloca o repouso.
+                self.shoulder_neutral = tuple(float(np.median(samples))
+                                              for samples in self.shoulder_samples)
             self.done = True

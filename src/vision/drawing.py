@@ -17,3 +17,13 @@ def draw_eye_points(frame, landmarks, eye):
         x = int(landmarks[index].x * width)
         y = int(landmarks[index].y * height)
         cv2.circle(frame, (x, y), 4, (0, 255, 255), -1)
+
+
+def draw_shoulder_points(frame, landmarks, shoulders):
+    """Desenha os ombros em magenta, ligados por uma linha (a largura usada
+    para normalizar a medida)."""
+    height, width = frame.shape[:2]
+    points = [(int(landmarks[i].x * width), int(landmarks[i].y * height)) for i in shoulders]
+    cv2.line(frame, points[0], points[1], (255, 0, 255), 2)
+    for point in points:
+        cv2.circle(frame, point, 8, (255, 0, 255), -1)
