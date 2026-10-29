@@ -49,11 +49,16 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
   bloqueado durante movimento rápido da cabeça.
 - **Saída:** contadores na tela, eventos no terminal e um CSV com uma linha
   por frame em `logs/`, para análise e gráficos.
+- **Banco:** SQLite em `data/neurovision.db` (fora do git), seguindo a
+  modelagem em `banco_img/`. Um **usuário** inicia várias **sessões** e cada
+  sessão registra vários **eventos**. A senha é guardada como hash (PBKDF2
+  com sal), nunca em texto. Só se salva a sessão cuja calibração terminou.
 
 | Arquivo | Para que serve |
 |---|---|
 | `src/main.py` | lê o vídeo, chama o núcleo, desenha na janela e grava o CSV. Não faz contas |
 | `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
+| `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
 | `src/vision/pose_tracker.py` | fala com o MediaPipe e devolve os pontos do corpo |
