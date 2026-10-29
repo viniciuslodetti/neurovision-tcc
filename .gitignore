@@ -227,3 +227,4 @@ models/*.task
 
 docs/
 CLAUDE.md
+data/
