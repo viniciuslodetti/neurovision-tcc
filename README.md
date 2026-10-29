@@ -52,7 +52,8 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 
 | Arquivo | Para que serve |
 |---|---|
-| `src/main.py` | junta tudo: lê o vídeo e chama os outros. Não faz contas |
+| `src/main.py` | lê o vídeo, chama o núcleo, desenha na janela e grava o CSV. Não faz contas |
+| `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
 | `src/vision/pose_tracker.py` | fala com o MediaPipe e devolve os pontos do corpo |
