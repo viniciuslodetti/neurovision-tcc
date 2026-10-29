@@ -3,15 +3,11 @@ import sys
 from pathlib import Path
 import cv2
 
-from calibration.calibrator import Calibrator
 from config import CALIBRATION_SECONDS
-from detectors.blink_detector import LEFT_EYE, RIGHT_EYE, BlinkDetector, eye_aspect_ratio
-from detectors.head_detector import HeadDetector, head_angles
-from detectors.shoulder_detector import (LEFT_SHOULDER, RIGHT_SHOULDER, ShoulderDetector,
-                                         shoulder_positions)
+from detectors.blink_detector import LEFT_EYE, RIGHT_EYE
+from detectors.shoulder_detector import LEFT_SHOULDER, RIGHT_SHOULDER
+from monitor import Monitor
 from vision.drawing import draw_eye_points, draw_face_points, draw_shoulder_points
-from vision.face_tracker import FaceTracker
-from vision.pose_tracker import PoseTracker
 
 def main():
     if len(sys.argv) < 2:
@@ -43,13 +39,8 @@ def main():
                   "shoulder_up_right", "shoulder_state_left", "shoulder_state_right",
                   "shoulder_event"])
 
-    face_tracker = FaceTracker()
-    pose_tracker = PoseTracker()
-    calibrator = Calibrator(CALIBRATION_SECONDS)
-    # Os detectores são criados quando a calibração termina.
-    blink_detector = None
-    head_detector = None
-    shoulder_detector = None
+    # O núcleo: MediaPipe, calibração e detectores. Aqui só se mostra e grava.
+    monitor = Monitor()
 
     # WINDOW_NORMAL permite redimensionar a janela (o vídeo pode ser maior que a tela).
     cv2.namedWindow("NeuroVision", cv2.WINDOW_NORMAL)
@@ -64,146 +55,130 @@ def main():
 
         # Posição real deste frame dentro do vídeo, em milissegundos.
         timestamp_ms = video.get(cv2.CAP_PROP_POS_MSEC)
+        result = monitor.process(frame, timestamp_ms)
+        if result.calibrated_now:
+            calibrator = monitor.calibrator
+            print(f"Calibrado. Olho aberto: esq {calibrator.left.open_ear:.3f}"
+                  f"  dir {calibrator.right.open_ear:.3f}"
+                  f" | variação: esq {calibrator.left.noise:.4f}"
+                  f"  dir {calibrator.right.noise:.4f}")
+        print_events(result)
 
-        # O MediaPipe analisa o frame limpo, antes de qualquer desenho.
-        face = face_tracker.process(frame, timestamp_ms)
-        pose = pose_tracker.process(frame, timestamp_ms)
-
-        # Altura dos ombros. None se não achou o corpo ou se os ombros não
-        # estão visíveis.
-        height, width = frame.shape[:2]
-        shoulders = shoulder_positions(pose, width, height) if pose is not None else None
-
-        text = f"t = {timestamp_ms / 1000:.2f} s   frame {frame_count}"
-        cv2.putText(frame, text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
-
-        if face is None:
-            # Sem rosto neste frame: as colunas de medida ficam vazias.
-            row = [frame_count, f"{timestamp_ms:.1f}", 0, "", "", "", "",
-                   int(not calibrator.done), "", "", "", "", "", "", "", "", ""]
-        else:
-            ear_left = eye_aspect_ratio(face.landmarks, LEFT_EYE, width, height)
-            ear_right = eye_aspect_ratio(face.landmarks, RIGHT_EYE, width, height)
-            blink_left = face.blendshapes["eyeBlinkLeft"]
-            blink_right = face.blendshapes["eyeBlinkRight"]
-            angles = head_angles(face.matrix)
-            calibrating = not calibrator.done
-
-            state_left = state_right = event_name = ""
-            head_speed = head_state = head_event = ""
-            if calibrating:
-                calibrator.update(timestamp_ms, ear_left, ear_right, angles, shoulders)
-                if calibrator.done:
-                    print(f"Calibrado. Olho aberto: esq {calibrator.left.open_ear:.3f}"
-                          f"  dir {calibrator.right.open_ear:.3f}"
-                          f" | variação: esq {calibrator.left.noise:.4f}"
-                          f"  dir {calibrator.right.noise:.4f}")
-                    # O detector de piscadas nasce já com os valores deste usuário.
-                    blink_detector = BlinkDetector(calibrator.left.open_ear,
-                                                   calibrator.right.open_ear)
-                    # O de cabeça nasce com a posição de repouso medida.
-                    head_detector = HeadDetector(calibrator.neutral)
-                    # E o de ombros com a altura de repouso de cada ombro.
-                    shoulder_detector = ShoulderDetector(*calibrator.shoulder_neutral)
-            else:
-                # A cabeça vem primeiro: o resultado dela decide se as
-                # piscadas ficam bloqueadas neste frame.
-                for event in head_detector.update(timestamp_ms, angles):
-                    head_event = event.direction
-                    print(f"Cabeça  {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
-                          f" | amplitude {event.amplitude:.0f} graus"
-                          f" | pico {event.peak_velocity:.0f} graus/s")
-                head_speed = f"{max(abs(s) for s in head_detector.speeds.values()):.1f}"
-                head_state = head_detector.state
-
-                blocked = head_detector.blocks_blinks(timestamp_ms)
-                for event in blink_detector.update(timestamp_ms, ear_left, ear_right,
-                                                   blocked=blocked):
-                    event_name = event.direction
-                    print(f"Piscada {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
-                          f" | duração {event.duration_ms:.0f} ms"
-                          f" | fechou {event.amplitude * 100:.0f}%")
-                state_left = blink_detector.left.state
-                state_right = blink_detector.right.state
-
-            row = [frame_count, f"{timestamp_ms:.1f}", 1,
-                   f"{ear_left:.4f}", f"{ear_right:.4f}",
-                   f"{blink_left:.4f}", f"{blink_right:.4f}",
-                   int(calibrating), state_left, state_right, event_name,
-                   f"{angles['yaw']:.2f}", f"{angles['pitch']:.2f}",
-                   f"{angles['roll']:.2f}", head_speed, head_state, head_event]
-
-            draw_face_points(frame, face.landmarks)
-            draw_eye_points(frame, face.landmarks, LEFT_EYE)
-            draw_eye_points(frame, face.landmarks, RIGHT_EYE)
-            text = f"EAR esq {ear_left:.2f} {state_left}   dir {ear_right:.2f} {state_right}"
-            cv2.putText(frame, text, (10, 65), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
-
-        # Ombros: vêm depois da cabeça, porque também ficam bloqueados quando
-        # ela faz um movimento rápido. Rodam com ou sem rosto.
-        shoulder_columns = [int(pose is not None), "", "", "", "", "", ""]
-        if shoulders is not None:
-            y_left, y_right, shoulder_width = shoulders
-            shoulder_columns[1] = f"{shoulder_width:.1f}"
-            draw_shoulder_points(frame, pose, (LEFT_SHOULDER, RIGHT_SHOULDER))
-            if shoulder_detector is not None:
-                blocked = head_detector.blocks_blinks(timestamp_ms)
-                shoulder_event = ""
-                for event in shoulder_detector.update(timestamp_ms, y_left, y_right,
-                                                      shoulder_width, blocked=blocked):
-                    shoulder_event = event.direction
-                    print(f"Ombro   {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
-                          f" | subiu {event.amplitude * 100:.0f}% da largura"
-                          f" | pico {event.peak_velocity:.2f} larguras/s")
-                left, right = shoulder_detector.left, shoulder_detector.right
-                shoulder_columns[2:] = [f"{left.up:.4f}", f"{right.up:.4f}",
-                                        left.state, right.state, shoulder_event]
-        log.writerow(row + shoulder_columns)
-
-        if blink_detector is None:
-            text = f"Calibrando {calibrator.elapsed_ms / 1000:.0f}/{CALIBRATION_SECONDS} s"
-        else:
-            counts = blink_detector.counts
-            text = f"Piscadas: esq {counts['left']}  dir {counts['right']}  ambos {counts['both']}"
-        cv2.putText(frame, text, (10, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 200, 255), 2)
-
-        if head_detector is not None:
-            counts = head_detector.counts
-            text = (f"Cabeca {head_detector.state}: esq {counts['left']}  dir {counts['right']}"
-                    f"  cima {counts['up']}  baixo {counts['down']}"
-                    f"  incl.esq {counts['tilt_left']}  incl.dir {counts['tilt_right']}")
-            cv2.putText(frame, text, (10, 135), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 200, 0), 2)
-
-        if shoulder_detector is not None:
-            counts = shoulder_detector.counts
-            text = (f"Ombros: esq {counts['left']}  dir {counts['right']}  ambos {counts['both']}"
-                    f"   ({shoulder_detector.left.state} / {shoulder_detector.right.state})")
-            cv2.putText(frame, text, (10, 170), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 0, 255), 2)
-
+        log.writerow(log_row(frame_count, timestamp_ms, result, monitor))
+        draw(frame, frame_count, timestamp_ms, result, monitor)
         cv2.imshow("NeuroVision", frame)
 
         if cv2.waitKey(wait_ms) & 0xFF == ord("q"):
             break
 
     video.release()
-    face_tracker.close()
-    pose_tracker.close()
+    monitor.close()
     log_file.close()
     cv2.destroyAllWindows()
     print(f"Fim. {frame_count} frames lidos. Log salvo em {log_path}")
-    if blink_detector is None:
+    counts = monitor.counts()
+    if counts is None:
         print(f"A calibração não terminou: o vídeo tem menos de {CALIBRATION_SECONDS} s com rosto.")
     else:
-        counts = blink_detector.counts
-        print(f"Piscadas: esquerda {counts['left']} | direita {counts['right']}"
-              f" | ambos {counts['both']}")
-        counts = head_detector.counts
-        print(f"Cabeça: esquerda {counts['left']} | direita {counts['right']}"
-              f" | cima {counts['up']} | baixo {counts['down']}"
-              f" | inclinação esq {counts['tilt_left']} | inclinação dir {counts['tilt_right']}")
-        counts = shoulder_detector.counts
-        print(f"Ombros: esquerdo {counts['left']} | direito {counts['right']}"
-              f" | ambos {counts['both']}")
+        blink, head, shoulder = counts["blink"], counts["head"], counts["shoulder"]
+        print(f"Piscadas: esquerda {blink['left']} | direita {blink['right']}"
+              f" | ambos {blink['both']}")
+        print(f"Cabeça: esquerda {head['left']} | direita {head['right']}"
+              f" | cima {head['up']} | baixo {head['down']}"
+              f" | inclinação esq {head['tilt_left']} | inclinação dir {head['tilt_right']}")
+        print(f"Ombros: esquerdo {shoulder['left']} | direito {shoulder['right']}"
+              f" | ambos {shoulder['both']}")
+
+
+def print_events(result):
+    for event in result.events:
+        if event.kind == "head":
+            print(f"Cabeça  {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
+                  f" | amplitude {event.amplitude:.0f} graus"
+                  f" | pico {event.peak_velocity:.0f} graus/s")
+        elif event.kind == "blink":
+            print(f"Piscada {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
+                  f" | duração {event.duration_ms:.0f} ms"
+                  f" | fechou {event.amplitude * 100:.0f}%")
+        else:
+            print(f"Ombro   {event.direction:10s} em {event.timestamp_ms / 1000:6.2f} s"
+                  f" | subiu {event.amplitude * 100:.0f}% da largura"
+                  f" | pico {event.peak_velocity:.2f} larguras/s")
+
+
+def last_direction(result, kind):
+    # Direção do último evento deste tipo no frame, ou "" se não houve.
+    directions = [e.direction for e in result.events if e.kind == kind]
+    return directions[-1] if directions else ""
+
+
+def log_row(frame_count, timestamp_ms, result, monitor):
+    """Monta a linha do CSV deste frame. Medidas que não existem ficam vazias."""
+    face = result.face
+    if face is None:
+        row = [frame_count, f"{timestamp_ms:.1f}", 0, "", "", "", "",
+               int(not monitor.calibrator.done), "", "", "", "", "", "", "", "", ""]
+    else:
+        state_left = state_right = head_speed = head_state = ""
+        if not result.calibrating:
+            state_left, state_right = monitor.blink.left.state, monitor.blink.right.state
+            head_speed = f"{max(abs(s) for s in monitor.head.speeds.values()):.1f}"
+            head_state = monitor.head.state
+        angles = result.angles
+        row = [frame_count, f"{timestamp_ms:.1f}", 1,
+               f"{result.ear_left:.4f}", f"{result.ear_right:.4f}",
+               f"{face.blendshapes['eyeBlinkLeft']:.4f}",
+               f"{face.blendshapes['eyeBlinkRight']:.4f}",
+               int(result.calibrating), state_left, state_right,
+               last_direction(result, "blink"),
+               f"{angles['yaw']:.2f}", f"{angles['pitch']:.2f}", f"{angles['roll']:.2f}",
+               head_speed, head_state, last_direction(result, "head")]
+
+    shoulder_columns = [int(result.pose is not None), "", "", "", "", "", ""]
+    if result.shoulders is not None:
+        shoulder_columns[1] = f"{result.shoulders[2]:.1f}"
+        if monitor.shoulder is not None:
+            left, right = monitor.shoulder.left, monitor.shoulder.right
+            shoulder_columns[2:] = [f"{left.up:.4f}", f"{right.up:.4f}", left.state,
+                                    right.state, last_direction(result, "shoulder")]
+    return row + shoulder_columns
+
+
+def draw(frame, frame_count, timestamp_ms, result, monitor):
+    """Desenha pontos e textos na imagem. Só exibição, nenhuma conta."""
+    def put(text, y, color):
+        cv2.putText(frame, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
+
+    put(f"t = {timestamp_ms / 1000:.2f} s   frame {frame_count}", 30, (0, 255, 0))
+
+    if result.face is not None:
+        landmarks = result.face.landmarks
+        draw_face_points(frame, landmarks)
+        draw_eye_points(frame, landmarks, LEFT_EYE)
+        draw_eye_points(frame, landmarks, RIGHT_EYE)
+        state_left = state_right = ""
+        if not result.calibrating:
+            state_left, state_right = monitor.blink.left.state, monitor.blink.right.state
+        put(f"EAR esq {result.ear_left:.2f} {state_left}   dir {result.ear_right:.2f} {state_right}",
+            65, (0, 255, 255))
+
+    if result.shoulders is not None:
+        draw_shoulder_points(frame, result.pose, (LEFT_SHOULDER, RIGHT_SHOULDER))
+
+    counts = monitor.counts()
+    if counts is None:
+        put(f"Calibrando {monitor.calibrator.elapsed_ms / 1000:.0f}/{CALIBRATION_SECONDS} s",
+            100, (0, 200, 255))
+        return
+    blink, head, shoulder = counts["blink"], counts["head"], counts["shoulder"]
+    put(f"Piscadas: esq {blink['left']}  dir {blink['right']}  ambos {blink['both']}",
+        100, (0, 200, 255))
+    put(f"Cabeca {monitor.head.state}: esq {head['left']}  dir {head['right']}"
+        f"  cima {head['up']}  baixo {head['down']}"
+        f"  incl.esq {head['tilt_left']}  incl.dir {head['tilt_right']}", 135, (255, 200, 0))
+    put(f"Ombros: esq {shoulder['left']}  dir {shoulder['right']}  ambos {shoulder['both']}"
+        f"   ({monitor.shoulder.left.state} / {monitor.shoulder.right.state})",
+        170, (255, 0, 255))
 
 
 if __name__ == "__main__":
