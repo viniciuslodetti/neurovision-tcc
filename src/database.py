@@ -73,6 +73,12 @@ def check_login(conn, email, password):
     return None
 
 
+def user_name(conn, user_id):
+    row = conn.execute("SELECT nome_usuario FROM usuario WHERE id_usuario = ?",
+                       (user_id,)).fetchone()
+    return row["nome_usuario"] if row else None
+
+
 def save_session(conn, user_id, start, end, events):
     with conn:  # tudo ou nada: se um evento falhar, a sessão também some
         cursor = conn.execute(

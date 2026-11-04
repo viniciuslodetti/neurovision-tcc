@@ -58,6 +58,9 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 |---|---|
 | `src/main.py` | lê o vídeo, chama o núcleo, desenha na janela e grava o CSV. Não faz contas |
 | `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
+| `src/app.py` | a tela no navegador (Streamlit): login e cadastro |
+| `.streamlit/config.toml` | o tema da tela (cores roxas, bordas, fonte) |
+| `src/assets/` | os desenhos da tela (ícone do cérebro e ilustração do cadastro), em SVG |
 | `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
@@ -96,3 +99,9 @@ com estes nomes:
 ```
 
 Tecla `q` encerra. O log por frame é salvo em `logs/`.
+
+Tela no navegador (abre em http://localhost:8501):
+
+```
+.venv\Scripts\python.exe -m streamlit run src\app.py
+```
