@@ -53,11 +53,28 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
   modelagem em `banco_img/`. Um **usuário** inicia várias **sessões** e cada
   sessão registra vários **eventos**. A senha é guardada como hash (PBKDF2
   com sal), nunca em texto. Só se salva a sessão cuja calibração terminou.
+  A sessão guarda também `duracao_s`, o tempo monitorado depois da
+  calibração, usado para a duração e os movimentos por minuto (a coluna é
+  acrescentada sozinha em bancos criados antes dela).
 
 | Arquivo | Para que serve |
 |---|---|
 | `src/main.py` | lê o vídeo, chama o núcleo, desenha na janela e grava o CSV. Não faz contas |
 | `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
+| `src/app.py` | a entrada da tela no navegador (Streamlit): mostra o login ou, já logado, o menu lateral com as páginas |
+| `src/ui/auth.py` | telas de login e cadastro |
+| `src/ui/new_session.py` | página Nova Sessão: envia um vídeo, roda o núcleo mostrando a prévia e os contadores, e salva a sessão no banco |
+| `src/ui/history.py` | página Histórico: lista as sessões salvas, mostra os detalhes de uma e exclui |
+| `src/ui/session_view.py` | mostra uma sessão (cartões, gráfico ao longo do tempo e tabela de movimentos); usado pela Nova Sessão e pelo Histórico |
+| `src/ui/dashboard.py` | página Dashboard (inicial): cartões de resumo, movimentos por dia e por minuto em cada sessão, com filtro de período |
+| `src/ui/reports.py` | página Relatórios: escolhe o período, mostra resumo e gráficos, exporta PDF e CSV |
+| `src/ui/report_pdf.py` | monta o relatório em PDF (biblioteca fpdf2) |
+| `src/ui/profile.py` | página Perfil: altera nome, e-mail e senha |
+| `src/ui/stats.py` | as contas das telas: agrupa sessões e movimentos por dia, sessão e tipo |
+| `src/ui/charts.py` | os gráficos (Altair), com as mesmas cores em todas as telas |
+| `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
+| `.streamlit/config.toml` | o tema da tela (cores roxas, bordas, fonte) |
+| `src/assets/` | os desenhos da tela (logo, ícones do cérebro e ilustração do cadastro), em SVG |
 | `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
@@ -96,3 +113,28 @@ com estes nomes:
 ```
 
 Tecla `q` encerra. O log por frame é salvo em `logs/`.
+
+Tela no navegador (abre em http://localhost:8501):
+
+```
+.venv\Scripts\python.exe -m streamlit run src\app.py
+```
+
+Depois do login, o menu lateral tem:
+
+- **Dashboard** (página inicial): sessões, movimentos, média por sessão e
+  tempo monitorado, com os gráficos de movimentos por dia e de movimentos
+  por minuto em cada sessão. Filtro: últimos 7 dias, 30 dias ou tudo.
+- **Nova Sessão**: recebe um vídeo, mostra a prévia com os pontos e os
+  contadores enquanto processa, e no fim salva a sessão no banco (só se a
+  calibração terminou).
+- **Histórico**: lista as sessões salvas; clicar numa linha mostra os
+  detalhes e permite excluí-la.
+- **Relatórios**: escolhe um período, mostra o resumo e os gráficos e exporta
+  em PDF (resumo, tipos e sessões) ou CSV (um movimento por linha, para o Excel).
+- **Perfil**: altera nome, e-mail e senha (pedindo a senha atual).
+
+Os gráficos comparam sessões por **movimentos por minuto**, e não pelo total,
+porque sessões de durações diferentes não são comparáveis pelo total. As
+cores dos tipos (roxo, laranja, verde-água) foram escolhidas para continuar
+distinguíveis por pessoas com daltonismo.

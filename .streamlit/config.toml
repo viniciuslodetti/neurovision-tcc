@@ -1,0 +1,26 @@
+# Tema do NeuroVision. O Streamlit lê este arquivo quando é aberto a partir
+# da raiz do projeto.
+[theme]
+base = "light"
+primaryColor = "#5B21D6"            # roxo dos botões e links
+backgroundColor = "#F5F3FB"         # fundo lilás bem claro
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1E1B2E"
+font = "sans-serif"
+baseRadius = "8px"
+showWidgetBorder = true
+borderColor = "#E2DDF0"
+
+# Barra lateral (menu) escura, como no protótipo.
+[theme.sidebar]
+backgroundColor = "#170A47"
+secondaryBackgroundColor = "#24125F"
+textColor = "#E6E0FF"
+primaryColor = "#B79CFF"
+borderColor = "#2E1A70"
+
+[client]
+toolbarMode = "minimal"             # esconde o botão Deploy e o menu de desenvolvedor
+
+[browser]
+gatherUsageStats = false

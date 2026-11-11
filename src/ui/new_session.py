@@ -1,0 +1,144 @@
+"""Página Nova Sessão: envia um vídeo, conta os movimentos e salva no banco."""
+import os
+import tempfile
+import time
+from datetime import datetime
+
+import cv2
+import streamlit as st
+
+import database
+from detectors.blink_detector import LEFT_EYE, RIGHT_EYE
+from detectors.shoulder_detector import LEFT_SHOULDER, RIGHT_SHOULDER
+from monitor import Monitor
+from ui.session_view import show_session
+from ui.stats import clock, number
+from vision.drawing import draw_eye_points, draw_face_points, draw_shoulder_points
+
+# Mandar uma imagem para o navegador a cada frame deixaria tudo lento. A prévia
+# é atualizada no máximo PREVIEW_FPS vezes por segundo (pelo relógio, não pela
+# contagem de frames), reduzida para PREVIEW_WIDTH pixels e em JPEG: o JPEG
+# codifica ~17x mais rápido que o PNG e fica ~8x menor.
+PREVIEW_FPS = 15
+PREVIEW_WIDTH = 640
+JPEG_QUALITY = 80
+
+
+def draw(frame, result):
+    """Mesmos desenhos da janela do main.py: pontos do rosto, olhos e ombros."""
+    if result.face is not None:
+        draw_face_points(frame, result.face.landmarks)
+        draw_eye_points(frame, result.face.landmarks, LEFT_EYE)
+        draw_eye_points(frame, result.face.landmarks, RIGHT_EYE)
+    if result.shoulders is not None:
+        draw_shoulder_points(frame, result.pose, (LEFT_SHOULDER, RIGHT_SHOULDER))
+
+
+def preview_jpeg(frame):
+    """Frame reduzido e codificado em JPEG, pronto para o st.image."""
+    height, width = frame.shape[:2]
+    if width > PREVIEW_WIDTH:
+        frame = cv2.resize(frame, (PREVIEW_WIDTH, int(height * PREVIEW_WIDTH / width)))
+    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])[1].tobytes()
+
+
+def process(upload):
+    """Roda o núcleo no vídeo enviado, mostrando o andamento, e salva a sessão."""
+    # O OpenCV só abre vídeo a partir de um arquivo, então o upload vira um
+    # arquivo temporário, apagado no fim.
+    suffix = os.path.splitext(upload.name)[1]
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(upload.getbuffer())
+    try:
+        return run_monitor(tmp.name, upload.name)
+    finally:
+        os.unlink(tmp.name)
+
+
+def run_monitor(path, file_name):
+    video = cv2.VideoCapture(path)
+    if not video.isOpened():
+        return {"file": file_name, "error": "Não consegui abrir este vídeo."}
+    total_frames = max(int(video.get(cv2.CAP_PROP_FRAME_COUNT)), 1)
+
+    # Espaços que vão sendo atualizados durante o processamento.
+    left, right = st.columns([2, 1])
+    with left:
+        preview = st.empty()
+        progress = st.progress(0.0, text="Carregando os modelos…")
+    with right, st.container(border=True, key="card_live"):
+        status = st.empty()
+        detected = st.empty()
+        rate = st.empty()
+
+    monitor = Monitor()
+    events = []
+    calibrated_at = None   # momento do vídeo em que a calibração terminou
+    timestamp_ms = 0.0
+    frame_count = 0
+    last_preview = 0.0     # quando a prévia foi atualizada (relógio, em segundos)
+    start = datetime.now()
+    try:
+        while True:
+            ok, frame = video.read()
+            if not ok:
+                break
+            frame_count += 1
+            timestamp_ms = video.get(cv2.CAP_PROP_POS_MSEC)
+            result = monitor.process(frame, timestamp_ms)
+            events += result.events
+            if result.calibrated_now:
+                calibrated_at = timestamp_ms
+
+            if time.perf_counter() - last_preview >= 1 / PREVIEW_FPS:
+                last_preview = time.perf_counter()
+                draw(frame, result)
+                preview.image(preview_jpeg(frame))
+                progress.progress(min(frame_count / total_frames, 1.0),
+                                  text=f"Processando… {clock(timestamp_ms / 1000)}")
+                status.metric("Status", "Calibrando" if calibrated_at is None else "Monitorando")
+                detected.metric("Movimentos detectados", len(events))
+                if calibrated_at is not None and timestamp_ms > calibrated_at:
+                    minutes = (timestamp_ms - calibrated_at) / 60000
+                    rate.metric("Taxa", f"{number(len(events) / minutes)} por minuto")
+    finally:
+        video.release()
+        monitor.close()
+    end = datetime.now()
+
+    session = {"file": file_name, "events": events, "session_id": None, "duration_s": None}
+    # Regra do banco: sessão sem calibração completa não é salva.
+    if calibrated_at is not None:
+        session["duration_s"] = (timestamp_ms - calibrated_at) / 1000
+        conn = database.connect()
+        session["session_id"] = database.save_session(conn, st.session_state.user_id, start,
+                                                      end, session["duration_s"], events)
+    return session
+
+
+def show_results(session):
+    st.subheader(f"Resultado: {session['file']}")
+    if session.get("error"):
+        st.error(session["error"])
+        return
+    if session["session_id"] is None:
+        st.warning("O vídeo acabou antes de terminar a calibração (é preciso alguns segundos "
+                   "com o rosto visível). A sessão não foi salva.")
+        return
+    st.success(f"Sessão salva (nº {session['session_id']}). Ela também aparece no Histórico.")
+    show_session(session["events"], session.get("duration_s"))
+
+
+def show():
+    st.title("Nova sessão")
+    st.caption("Envie um vídeo seu para contar os movimentos repetitivos. "
+               "O sistema só conta movimentos: não faz nenhum diagnóstico.")
+
+    upload = st.file_uploader("Vídeo", type=["mp4", "mov", "avi", "mkv"])
+    if upload is not None and st.button("Processar vídeo", type="primary",
+                                        icon=":material/play_arrow:", key="process"):
+        st.session_state.last_session = process(upload)
+        st.rerun()  # redesenha a página só com o resultado, sem a prévia
+
+    if st.session_state.get("last_session"):
+        show_results(st.session_state.last_session)
