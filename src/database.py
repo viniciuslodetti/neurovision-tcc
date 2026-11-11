@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS sessao (
     id_sessao     INTEGER PRIMARY KEY AUTOINCREMENT,
     id_usuario    INTEGER NOT NULL REFERENCES usuario (id_usuario),
     inicio_sessao TEXT NOT NULL,
-    fim_sessao    TEXT NOT NULL
+    fim_sessao    TEXT NOT NULL,
+    duracao_s     REAL          -- tempo monitorado depois da calibração;
+                                -- NULL nas sessões salvas antes deste campo existir
 );
 
 CREATE TABLE IF NOT EXISTS evento (
@@ -43,6 +45,11 @@ def connect(path=DB_PATH):
     conn.row_factory = sqlite3.Row      # linhas acessíveis pelo nome da coluna
     conn.execute("PRAGMA foreign_keys = ON")  # o SQLite só checa FK se pedir
     conn.executescript(SCHEMA)
+    # Bancos criados antes do campo duracao_s: o CREATE TABLE IF NOT EXISTS
+    # não mexe em tabela que já existe, então a coluna é acrescentada aqui.
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(sessao)")]
+    if "duracao_s" not in columns:
+        conn.execute("ALTER TABLE sessao ADD COLUMN duracao_s REAL")
     return conn
 
 
@@ -79,11 +86,40 @@ def user_name(conn, user_id):
     return row["nome_usuario"] if row else None
 
 
-def save_session(conn, user_id, start, end, events):
+def get_user(conn, user_id):
+    """Nome, e-mail e data de criação (nunca a senha)."""
+    return conn.execute("SELECT nome_usuario, email_usuario, datacria_usuario FROM usuario"
+                        " WHERE id_usuario = ?", (user_id,)).fetchone()
+
+
+def update_user(conn, user_id, name, email):
+    """Troca nome e e-mail. E-mail já usado por outra conta levanta sqlite3.IntegrityError."""
+    with conn:
+        conn.execute("UPDATE usuario SET nome_usuario = ?, email_usuario = ? WHERE id_usuario = ?",
+                     (name, email.strip().lower(), user_id))
+
+
+def change_password(conn, user_id, current, new):
+    """Troca a senha só se a atual estiver certa. Devolve True se trocou."""
+    row = conn.execute("SELECT senha_usuario FROM usuario WHERE id_usuario = ?",
+                       (user_id,)).fetchone()
+    if row is None:
+        return False
+    salt = row["senha_usuario"].split("$")[0]
+    if not secrets.compare_digest(hash_password(current, salt), row["senha_usuario"]):
+        return False
+    with conn:
+        conn.execute("UPDATE usuario SET senha_usuario = ? WHERE id_usuario = ?",
+                     (hash_password(new), user_id))  # sal novo junto com a senha nova
+    return True
+
+
+def save_session(conn, user_id, start, end, duration_s, events):
     with conn:  # tudo ou nada: se um evento falhar, a sessão também some
         cursor = conn.execute(
-            "INSERT INTO sessao (id_usuario, inicio_sessao, fim_sessao) VALUES (?, ?, ?)",
-            (user_id, start.strftime(DATE_FORMAT), end.strftime(DATE_FORMAT)))
+            "INSERT INTO sessao (id_usuario, inicio_sessao, fim_sessao, duracao_s)"
+            " VALUES (?, ?, ?, ?)",
+            (user_id, start.strftime(DATE_FORMAT), end.strftime(DATE_FORMAT), duration_s))
         session_id = cursor.lastrowid
         conn.executemany(
             "INSERT INTO evento (id_sessao, tipo_evento, direcao_evento, inicio_ms,"
@@ -95,7 +131,8 @@ def save_session(conn, user_id, start, end, events):
 
 def list_sessions(conn, user_id):
     return conn.execute(
-        "SELECT s.id_sessao, s.inicio_sessao, s.fim_sessao, COUNT(e.id_evento) AS total_eventos"
+        "SELECT s.id_sessao, s.inicio_sessao, s.fim_sessao, s.duracao_s,"
+        " COUNT(e.id_evento) AS total_eventos"
         " FROM sessao s LEFT JOIN evento e ON e.id_sessao = s.id_sessao"
         " WHERE s.id_usuario = ?"
         " GROUP BY s.id_sessao ORDER BY s.inicio_sessao DESC, s.id_sessao DESC",
@@ -105,6 +142,31 @@ def list_sessions(conn, user_id):
 def list_events(conn, session_id):
     return conn.execute("SELECT * FROM evento WHERE id_sessao = ? ORDER BY inicio_ms",
                         (session_id,)).fetchall()
+
+
+def user_events(conn, user_id):
+    """Todos os eventos do usuário, cada um com a sessão e o início dela.
+
+    Base do Dashboard e dos Relatórios, que agrupam por dia, sessão e tipo.
+    """
+    return conn.execute(
+        "SELECT s.inicio_sessao, e.*"
+        " FROM evento e JOIN sessao s ON s.id_sessao = e.id_sessao"
+        " WHERE s.id_usuario = ? ORDER BY s.inicio_sessao, e.inicio_ms",
+        (user_id,)).fetchall()
+
+
+def delete_session(conn, user_id, session_id):
+    """Apaga a sessão e os eventos dela. Só apaga se a sessão for deste usuário."""
+    with conn:
+        owner = conn.execute("SELECT id_usuario FROM sessao WHERE id_sessao = ?",
+                             (session_id,)).fetchone()
+        if owner is None or owner["id_usuario"] != user_id:
+            return False
+        # Eventos primeiro: a chave estrangeira não deixa apagar a sessão antes.
+        conn.execute("DELETE FROM evento WHERE id_sessao = ?", (session_id,))
+        conn.execute("DELETE FROM sessao WHERE id_sessao = ?", (session_id,))
+    return True
 
 
 if __name__ == "__main__":

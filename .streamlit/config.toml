@@ -11,6 +11,14 @@ baseRadius = "8px"
 showWidgetBorder = true
 borderColor = "#E2DDF0"
 
+# Barra lateral (menu) escura, como no protótipo.
+[theme.sidebar]
+backgroundColor = "#170A47"
+secondaryBackgroundColor = "#24125F"
+textColor = "#E6E0FF"
+primaryColor = "#B79CFF"
+borderColor = "#2E1A70"
+
 [client]
 toolbarMode = "minimal"             # esconde o botão Deploy e o menu de desenvolvedor
 
