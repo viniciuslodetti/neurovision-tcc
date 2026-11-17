@@ -44,28 +44,27 @@ def style(chart, height=260):
 
 def stacked_columns(data, x_title, x_field="rotulo", height=260):
     """Colunas empilhadas por tipo. data: rotulo, tipo, ordem, movimentos (+ dica)."""
-    chart = alt.Chart(data).mark_bar(size=BAR_SIZE, stroke=SURFACE, strokeWidth=2).encode(
-        x=alt.X(f"{x_field}:O", sort=None, title=x_title, axis=alt.Axis(labelAngle=0)),
+    # Com poucas colunas, largura fixa (fina). Com muitas (ex.: 30 dias), 70% do
+    # espaço de cada uma, para não se encostarem numa tela estreita como a do celular.
+    labels = list(dict.fromkeys(data[x_field]))  # na ordem, sem repetir
+    many = len(labels) > 14
+    bar = {"width": alt.RelativeBandSize(0.7)} if many else {"size": BAR_SIZE}
+    # Com muitas colunas, só umas 8 datas no eixo (uma a cada step colunas):
+    # todas juntas ficariam amontoadas e ilegíveis numa tela estreita.
+    step = -(-len(labels) // 8)  # divisão arredondando para cima
+    axis = alt.Axis(labelAngle=0, values=labels[::step]) if many else alt.Axis(labelAngle=0)
+    chart = alt.Chart(data).mark_bar(stroke=SURFACE, **bar).encode(
+        x=alt.X(f"{x_field}:O", sort=None, title=x_title, axis=axis),
         y=alt.Y("movimentos:Q", title="Movimentos", axis=alt.Axis(tickMinStep=1)),
         color=kind_color(),
         order=kind_order(),
+        # Fresta branca só entre partes que existem: num período sem movimentos a
+        # coluna tem altura zero e a borda viraria um risco branco sobre o eixo.
+        strokeWidth=alt.condition(alt.datum.movimentos > 0, alt.value(2), alt.value(0)),
         tooltip=[alt.Tooltip(f"{x_field}:O", title=x_title), alt.Tooltip("tipo:N", title="Tipo"),
                  alt.Tooltip("movimentos:Q", title="Movimentos")],
     )
     return style(chart, height)
-
-
-def daily_line(data, height=260):
-    """Uma linha: total de movimentos por dia. data: dia (data), data (texto), movimentos."""
-    base = alt.Chart(data).encode(
-        x=alt.X("dia:T", title=None, axis=alt.Axis(format="%d/%m", labelAngle=0, tickCount="day")),
-        y=alt.Y("movimentos:Q", title="Movimentos", axis=alt.Axis(tickMinStep=1)),
-        tooltip=[alt.Tooltip("data:N", title="Dia"), alt.Tooltip("movimentos:Q", title="Movimentos")],
-    )
-    line = base.mark_line(color=BRAND, strokeWidth=2, strokeCap="round", strokeJoin="round")
-    dots = base.mark_point(color=BRAND, filled=True, size=70, opacity=1,
-                           stroke=SURFACE, strokeWidth=2)
-    return style(line + dots, height)
 
 
 def single_columns(data, x_field, y_field, x_title, y_title, tooltip, height=260):

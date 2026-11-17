@@ -147,7 +147,7 @@ def list_events(conn, session_id):
 def user_events(conn, user_id):
     """Todos os eventos do usuário, cada um com a sessão e o início dela.
 
-    Base do Dashboard e dos Relatórios, que agrupam por dia, sessão e tipo.
+    Base do Dashboard, que agrupa por dia, sessão e tipo e exporta em CSV.
     """
     return conn.execute(
         "SELECT s.inicio_sessao, e.*"

@@ -1,4 +1,8 @@
-"""Página Nova Sessão: envia um vídeo, conta os movimentos e salva no banco."""
+"""Página Nova Sessão: conta os movimentos pela câmera ao vivo ou num vídeo enviado.
+
+A câmera fica em ui/camera.py; aqui fica o modo de vídeo enviado e o resultado,
+que é o mesmo nos dois modos.
+"""
 import os
 import tempfile
 import time
@@ -8,12 +12,13 @@ import cv2
 import streamlit as st
 
 import database
-from detectors.blink_detector import LEFT_EYE, RIGHT_EYE
-from detectors.shoulder_detector import LEFT_SHOULDER, RIGHT_SHOULDER
 from monitor import Monitor
+from ui import camera
+from ui.overlay import draw
 from ui.session_view import show_session
 from ui.stats import clock, number
-from vision.drawing import draw_eye_points, draw_face_points, draw_shoulder_points
+
+MODES = ["Câmera ao vivo", "Enviar vídeo"]
 
 # Mandar uma imagem para o navegador a cada frame deixaria tudo lento. A prévia
 # é atualizada no máximo PREVIEW_FPS vezes por segundo (pelo relógio, não pela
@@ -22,16 +27,6 @@ from vision.drawing import draw_eye_points, draw_face_points, draw_shoulder_poin
 PREVIEW_FPS = 15
 PREVIEW_WIDTH = 640
 JPEG_QUALITY = 80
-
-
-def draw(frame, result):
-    """Mesmos desenhos da janela do main.py: pontos do rosto, olhos e ombros."""
-    if result.face is not None:
-        draw_face_points(frame, result.face.landmarks)
-        draw_eye_points(frame, result.face.landmarks, LEFT_EYE)
-        draw_eye_points(frame, result.face.landmarks, RIGHT_EYE)
-    if result.shoulders is not None:
-        draw_shoulder_points(frame, result.pose, (LEFT_SHOULDER, RIGHT_SHOULDER))
 
 
 def preview_jpeg(frame):
@@ -106,7 +101,8 @@ def run_monitor(path, file_name):
         monitor.close()
     end = datetime.now()
 
-    session = {"file": file_name, "events": events, "session_id": None, "duration_s": None}
+    session = {"file": file_name, "source": "video", "events": events, "session_id": None,
+               "duration_s": None}
     # Regra do banco: sessão sem calibração completa não é salva.
     if calibrated_at is not None:
         session["duration_s"] = (timestamp_ms - calibrated_at) / 1000
@@ -122,23 +118,44 @@ def show_results(session):
         st.error(session["error"])
         return
     if session["session_id"] is None:
-        st.warning("O vídeo acabou antes de terminar a calibração (é preciso alguns segundos "
-                   "com o rosto visível). A sessão não foi salva.")
+        if session.get("source") == "camera":
+            st.warning("A sessão foi encerrada antes de terminar a calibração (é preciso "
+                       "alguns segundos com o rosto visível). Ela não foi salva.")
+        else:
+            st.warning("O vídeo acabou antes de terminar a calibração (é preciso alguns "
+                       "segundos com o rosto visível). A sessão não foi salva.")
         return
     st.success(f"Sessão salva (nº {session['session_id']}). Ela também aparece no Histórico.")
     show_session(session["events"], session.get("duration_s"))
 
 
-def show():
-    st.title("Nova sessão")
-    st.caption("Envie um vídeo seu para contar os movimentos repetitivos. "
-               "O sistema só conta movimentos: não faz nenhum diagnóstico.")
-
+def show_upload():
     upload = st.file_uploader("Vídeo", type=["mp4", "mov", "avi", "mkv"])
     if upload is not None and st.button("Processar vídeo", type="primary",
                                         icon=":material/play_arrow:", key="process"):
         st.session_state.last_session = process(upload)
         st.rerun()  # redesenha a página só com o resultado, sem a prévia
+
+
+def show():
+    st.title("Nova sessão")
+    st.caption("Use a câmera ao vivo ou envie um vídeo seu para contar os movimentos "
+               "repetitivos. O sistema só conta movimentos: não faz nenhum diagnóstico. "
+               "O vídeo não é gravado.")
+
+    mode = st.segmented_control("Modo", MODES, default=MODES[0], key="session_mode",
+                                label_visibility="collapsed")
+    # O sistema mede a cabeça e os ombros em relação à câmera: se a câmera se
+    # mexe, para ele é o usuário que se mexeu, e conta movimentos que não existiram.
+    st.info("**Deixe a câmera parada.** Apoie o notebook, o celular ou a webcam numa "
+            "superfície ou num suporte, sem segurar na mão. Se a câmera se mexer, o sistema "
+            "entende como movimento seu e conta movimentos a mais.", icon=":material/info:")
+    if mode == "Enviar vídeo":
+        # Se a câmera estava ligada ao trocar de modo, ela parou: salva o que foi contado.
+        camera.save_pending()
+        show_upload()
+    else:
+        camera.show()
 
     if st.session_state.get("last_session"):
         show_results(st.session_state.last_session)
