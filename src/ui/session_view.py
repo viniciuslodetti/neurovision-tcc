@@ -70,7 +70,7 @@ def show_session(events, duration_s):
     data, step = stats.timeline(events)
     with st.container(border=True, key="card_timeline"):
         st.markdown("**Movimentos ao longo da sessão**")
-        st.altair_chart(charts.stacked_columns(data, f"Momento do vídeo (blocos de {step} s)"),
+        st.altair_chart(charts.stacked_columns(data, f"Momento da sessão (blocos de {step} s)"),
                         theme=None, width="stretch")
 
     st.markdown("#### Movimentos detectados")

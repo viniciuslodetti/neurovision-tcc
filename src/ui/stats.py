@@ -57,16 +57,6 @@ def summary(sessions_df):
     }
 
 
-def per_day_total(events_df, start, end):
-    """Total de movimentos em cada dia de start a end, com zero nos dias sem sessão."""
-    days = pd.date_range(start, end, freq="D")
-    counts = events_df.groupby("dia").size()
-    counts.index = pd.to_datetime(counts.index)
-    data = counts.reindex(days, fill_value=0).rename("movimentos").rename_axis("dia").reset_index()
-    data["data"] = data["dia"].dt.strftime("%d/%m/%Y")
-    return data
-
-
 def per_period_by_type(events_df, start, end):
     """Movimentos por dia (ou por semana, em períodos longos) e por tipo, com zeros.
 
@@ -137,7 +127,7 @@ def timeline(events):
 
 
 def session_table(sessions_df):
-    """Linhas da tabela de sessões (Histórico e Relatórios)."""
+    """Linhas da tabela de sessões (Histórico e PDF do Dashboard)."""
     rows = []
     for s in sessions_df.itertuples():
         has_duration = pd.notna(s.duracao_s) and s.duracao_s > 0

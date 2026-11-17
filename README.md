@@ -63,16 +63,16 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
 | `src/app.py` | a entrada da tela no navegador (Streamlit): mostra o login ou, já logado, o menu lateral com as páginas |
 | `src/ui/auth.py` | telas de login e cadastro |
-| `src/ui/new_session.py` | página Nova Sessão: envia um vídeo, roda o núcleo mostrando a prévia e os contadores, e salva a sessão no banco |
+| `src/ui/new_session.py` | página Nova Sessão: escolhe entre câmera ao vivo e vídeo enviado; no vídeo, roda o núcleo mostrando a prévia e os contadores, e salva a sessão no banco |
+| `src/ui/camera.py` | câmera ao vivo (streamlit-webrtc): cada frame da webcam passa pelo núcleo numa thread separada, a página mostra os contadores e, ao encerrar, salva a sessão |
+| `src/ui/overlay.py` | desenha sobre o frame os pontos do rosto, dos olhos e os ombros, com tamanho proporcional ao vídeo (usado nos dois modos) |
 | `src/ui/history.py` | página Histórico: lista as sessões salvas, mostra os detalhes de uma e exclui |
 | `src/ui/session_view.py` | mostra uma sessão (cartões, gráfico ao longo do tempo e tabela de movimentos); usado pela Nova Sessão e pelo Histórico |
-| `src/ui/dashboard.py` | página Dashboard (inicial): cartões de resumo, movimentos por dia e por minuto em cada sessão, com filtro de período |
-| `src/ui/reports.py` | página Relatórios: escolhe o período, mostra resumo e gráficos, exporta PDF e CSV |
-| `src/ui/report_pdf.py` | monta o relatório em PDF (biblioteca fpdf2) |
+| `src/ui/dashboard.py` | página Dashboard (inicial): filtro de período, cartões de resumo, movimentos por dia e por tipo, distribuição, movimentos por minuto em cada sessão e exportação em PDF/CSV |
+| `src/ui/report_pdf.py` | monta o relatório em PDF baixado no Dashboard (biblioteca fpdf2) |
 | `src/ui/profile.py` | página Perfil: altera nome, e-mail e senha |
 | `src/ui/stats.py` | as contas das telas: agrupa sessões e movimentos por dia, sessão e tipo |
-| `src/ui/charts.py` | os gráficos (Altair), com as mesmas cores em todas as telas |
-| `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
+| `src/ui/charts.py` | os gráficos (Altair), com as mesmas cores em todas as telas || `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
 | `.streamlit/config.toml` | o tema da tela (cores roxas, bordas, fonte) |
 | `src/assets/` | os desenhos da tela (logo, ícones do cérebro e ilustração do cadastro), em SVG |
 | `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
@@ -122,16 +122,57 @@ Tela no navegador (abre em http://localhost:8501):
 
 Depois do login, o menu lateral tem:
 
-- **Dashboard** (página inicial): sessões, movimentos, média por sessão e
-  tempo monitorado, com os gráficos de movimentos por dia e de movimentos
-  por minuto em cada sessão. Filtro: últimos 7 dias, 30 dias ou tudo.
-- **Nova Sessão**: recebe um vídeo, mostra a prévia com os pontos e os
-  contadores enquanto processa, e no fim salva a sessão no banco (só se a
-  calibração terminou).
+- **Dashboard** (página inicial).
+  - **Filtro de período**: últimos 7 dias, 30 dias, tudo, ou personalizado (calendário). Vale para todo o resto.
+  - **Cartões**: sessões, movimentos, média por sessão e tempo monitorado.
+  - **Gráficos**:
+    - movimentos por dia separados por tipo (por semana em períodos acima de 31 dias);
+    - distribuição entre piscadas, cabeça e ombros;
+    - movimentos por minuto em cada sessão.
+  - **Exportação** do período:
+    - PDF: resumo, tipos e sessões;
+    - CSV: um movimento por linha, para o Excel.
+
+  Antes havia uma página Relatórios, que repetia os cartões e os gráficos. Ela foi juntada ao Dashboard.
+- **Nova Sessão**, em dois modos. Nos dois, a sessão só é salva se a
+  calibração terminou.
+  - **Câmera ao vivo** (padrão): em "Iniciar sessão" o navegador pede acesso
+    à webcam. A imagem volta com os pontos desenhados (espelhada, como um
+    espelho) e os contadores se atualizam a cada meio segundo. Em "Encerrar
+    sessão" ela vai para o banco. O vídeo não é gravado.
+  - **Enviar vídeo**: recebe um arquivo, mostra a prévia e os contadores
+    enquanto processa, e no fim salva a sessão.
+
+  Ao vivo, o núcleo processa cerca de 17 a 20 quadros por segundo neste
+  computador (o MediaPipe leva ~45 ms por quadro); os quadros que chegam
+  enquanto ele ainda trabalha são pulados. No vídeo de teste 3, isso mudou
+  pouco a contagem (13 a 15 piscadas, contra 14 processando todos os
+  quadros). A câmera só funciona em `localhost` ou em um endereço `https`,
+  que é uma exigência dos navegadores.
+
+  A imagem ao vivo é comprimida duas vezes. Na ida, o Chrome a comprime ao
+  mandar para o Python, e às vezes reduz a resolução (ex.: 640x360 para
+  480x270) quando falta processador; o componente não deixa controlar isso.
+  Na volta para a tela, a taxa do codificador (VP8 da aiortc) foi aumentada:
+  começa em 2 Mbps em vez de 250-500 kbps, e a imagem fica nítida já no
+  início. A volta não muda a contagem, porque o núcleo analisa a imagem que
+  chega.
+
+  **Limitação: a câmera precisa ficar parada.** A cabeça e os ombros são
+  medidos em relação à câmera (e a calibração guarda o repouso nessa mesma
+  referência). Se a câmera se mexe (ex.: celular na mão), o sistema conta isso
+  como movimento do usuário. As piscadas quase não são afetadas, porque a
+  medida compara o olho com ele mesmo, mas podem ser bloqueadas quando o
+  movimento da câmera parece um movimento rápido de cabeça. A Nova Sessão
+  mostra um aviso para apoiar a câmera. Uma melhoria futura seria detectar o
+  movimento do fundo da imagem e pausar a contagem enquanto a câmera se mexe.
+
+  O desenho é feito depois da análise e também não muda a contagem. São os
+  mesmos pontos do `main.py`, mas com o tamanho proporcional à largura do
+  vídeo: em Full HD ficam iguais aos de lá; na webcam (640 px) ficam com 1 px
+  de raio, para não virarem uma mancha sobre o rosto.
 - **Histórico**: lista as sessões salvas; clicar numa linha mostra os
   detalhes e permite excluí-la.
-- **Relatórios**: escolhe um período, mostra o resumo e os gráficos e exporta
-  em PDF (resumo, tipos e sessões) ou CSV (um movimento por linha, para o Excel).
 - **Perfil**: altera nome, e-mail e senha (pedindo a senha atual).
 
 Os gráficos comparam sessões por **movimentos por minuto**, e não pelo total,
