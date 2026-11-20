@@ -45,11 +45,6 @@ def connect(path=DB_PATH):
     conn.row_factory = sqlite3.Row      # linhas acessíveis pelo nome da coluna
     conn.execute("PRAGMA foreign_keys = ON")  # o SQLite só checa FK se pedir
     conn.executescript(SCHEMA)
-    # Bancos criados antes do campo duracao_s: o CREATE TABLE IF NOT EXISTS
-    # não mexe em tabela que já existe, então a coluna é acrescentada aqui.
-    columns = [row["name"] for row in conn.execute("PRAGMA table_info(sessao)")]
-    if "duracao_s" not in columns:
-        conn.execute("ALTER TABLE sessao ADD COLUMN duracao_s REAL")
     return conn
 
 
@@ -99,18 +94,39 @@ def update_user(conn, user_id, name, email):
                      (name, email.strip().lower(), user_id))
 
 
-def change_password(conn, user_id, current, new):
-    """Troca a senha só se a atual estiver certa. Devolve True se trocou."""
+def password_matches(conn, user_id, password):
+    """True se password é a senha deste usuário."""
     row = conn.execute("SELECT senha_usuario FROM usuario WHERE id_usuario = ?",
                        (user_id,)).fetchone()
     if row is None:
         return False
     salt = row["senha_usuario"].split("$")[0]
-    if not secrets.compare_digest(hash_password(current, salt), row["senha_usuario"]):
+    return secrets.compare_digest(hash_password(password, salt), row["senha_usuario"])
+
+
+def change_password(conn, user_id, current, new):
+    """Troca a senha só se a atual estiver certa. Devolve True se trocou."""
+    if not password_matches(conn, user_id, current):
         return False
     with conn:
         conn.execute("UPDATE usuario SET senha_usuario = ? WHERE id_usuario = ?",
                      (hash_password(new), user_id))  # sal novo junto com a senha nova
+    return True
+
+
+def delete_user(conn, user_id, password):
+    """Apaga a conta e TODOS os dados dela (sessões e eventos), se a senha estiver certa.
+
+    É o direito de eliminação dos dados da LGPD (art. 18). Devolve True se apagou.
+    """
+    if not password_matches(conn, user_id, password):
+        return False
+    with conn:  # tudo ou nada
+        # Na ordem das chaves estrangeiras: eventos, depois sessões, depois o usuário.
+        conn.execute("DELETE FROM evento WHERE id_sessao IN"
+                     " (SELECT id_sessao FROM sessao WHERE id_usuario = ?)", (user_id,))
+        conn.execute("DELETE FROM sessao WHERE id_usuario = ?", (user_id,))
+        conn.execute("DELETE FROM usuario WHERE id_usuario = ?", (user_id,))
     return True
 
 

@@ -11,9 +11,9 @@ import database
 from ui.charts import KIND_NAMES, KIND_ORDER
 
 
-def number(value, digits=1):
-    """Número no formato brasileiro: 1234.5 -> "1.234,5"."""
-    return f"{value:,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+def number(value):
+    """Número no formato brasileiro, com uma casa decimal: 1234.5 -> "1.234,5"."""
+    return f"{value:,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def clock(seconds):

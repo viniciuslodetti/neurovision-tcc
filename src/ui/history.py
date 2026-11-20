@@ -36,7 +36,8 @@ def show():
     conn = database.connect()
     sessions = database.list_sessions(conn, st.session_state.user_id)
     if not sessions:
-        st.info("Você ainda não tem sessões salvas. Processe um vídeo em Nova Sessão.")
+        st.info("Você ainda não tem sessões salvas. Comece em **Nova Sessão**, pela câmera "
+                "ao vivo ou enviando um vídeo.")
         return
 
     # on_select="rerun": clicar numa linha roda a página de novo, já sabendo qual

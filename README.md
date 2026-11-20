@@ -54,15 +54,15 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
   sessão registra vários **eventos**. A senha é guardada como hash (PBKDF2
   com sal), nunca em texto. Só se salva a sessão cuja calibração terminou.
   A sessão guarda também `duracao_s`, o tempo monitorado depois da
-  calibração, usado para a duração e os movimentos por minuto (a coluna é
-  acrescentada sozinha em bancos criados antes dela).
+  calibração, usado para a duração e os movimentos por minuto.
 
 | Arquivo | Para que serve |
 |---|---|
 | `src/main.py` | lê o vídeo, chama o núcleo, desenha na janela e grava o CSV. Não faz contas |
 | `src/monitor.py` | o núcleo: recebe frame + timestamp e devolve os eventos. Não depende de interface |
 | `src/app.py` | a entrada da tela no navegador (Streamlit): mostra o login ou, já logado, o menu lateral com as páginas |
-| `src/ui/auth.py` | telas de login e cadastro |
+| `src/ui/auth.py` | telas de login e cadastro (com o aceite obrigatório do termo) |
+| `src/ui/terms.py` | o Termo de uso e privacidade (LGPD), mostrado no cadastro e no Perfil |
 | `src/ui/new_session.py` | página Nova Sessão: escolhe entre câmera ao vivo e vídeo enviado; no vídeo, roda o núcleo mostrando a prévia e os contadores, e salva a sessão no banco |
 | `src/ui/camera.py` | câmera ao vivo (streamlit-webrtc): cada frame da webcam passa pelo núcleo numa thread separada, a página mostra os contadores e, ao encerrar, salva a sessão |
 | `src/ui/overlay.py` | desenha sobre o frame os pontos do rosto, dos olhos e os ombros, com tamanho proporcional ao vídeo (usado nos dois modos) |
@@ -70,9 +70,10 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/ui/session_view.py` | mostra uma sessão (cartões, gráfico ao longo do tempo e tabela de movimentos); usado pela Nova Sessão e pelo Histórico |
 | `src/ui/dashboard.py` | página Dashboard (inicial): filtro de período, cartões de resumo, movimentos por dia e por tipo, distribuição, movimentos por minuto em cada sessão e exportação em PDF/CSV |
 | `src/ui/report_pdf.py` | monta o relatório em PDF baixado no Dashboard (biblioteca fpdf2) |
-| `src/ui/profile.py` | página Perfil: altera nome, e-mail e senha |
+| `src/ui/profile.py` | página Perfil: altera nome, e-mail e senha, mostra o termo e exclui a conta |
 | `src/ui/stats.py` | as contas das telas: agrupa sessões e movimentos por dia, sessão e tipo |
-| `src/ui/charts.py` | os gráficos (Altair), com as mesmas cores em todas as telas || `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
+| `src/ui/charts.py` | os gráficos (Altair), com as mesmas cores em todas as telas |
+| `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
 | `.streamlit/config.toml` | o tema da tela (cores roxas, bordas, fonte) |
 | `src/assets/` | os desenhos da tela (logo, ícones do cérebro e ilustração do cadastro), em SVG |
 | `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
@@ -173,7 +174,31 @@ Depois do login, o menu lateral tem:
   de raio, para não virarem uma mancha sobre o rosto.
 - **Histórico**: lista as sessões salvas; clicar numa linha mostra os
   detalhes e permite excluí-la.
-- **Perfil**: altera nome, e-mail e senha (pedindo a senha atual).
+- **Perfil**: em duas colunas. À esquerda, um cartão com as iniciais, o
+  e-mail, a data de criação da conta e o total de sessões e movimentos, e
+  abaixo dele a privacidade. À direita, os formulários. Altera nome, e-mail e
+  senha (pedindo a senha atual). Também
+  mostra o termo e permite **excluir a conta**, pedindo a senha. A exclusão
+  apaga a conta, todas as sessões e todos os movimentos, e é definitiva.
+
+**LGPD.**
+- Os dados de movimentos podem ser ligados à saúde, então a LGPD os trata
+  como dado sensível (art. 11), que pede consentimento específico. Por isso o
+  cadastro só é concluído com o aceite do **Termo de uso e privacidade**
+  (`src/ui/terms.py`). O termo fica dentro do formulário, num bloco
+  recolhível logo acima da caixa de aceite, para a pessoa ler onde aceita.
+- Não há coluna nova no banco: como não dá para criar conta sem aceitar, a
+  data de criação da conta é também a data do aceite.
+- O termo diz quem é o responsável pelos dados e como falar com ele (art. 9º)
+  e que o uso é para maiores de 18 anos (art. 14, dados de menores). A caixa
+  de aceite confirma a idade.
+- O termo diz o que é guardado, para quê, onde e por quanto tempo. Ele também
+  diz onde, no sistema, ficam os direitos do art. 18:
+  - baixar os dados (Dashboard);
+  - corrigir (Perfil);
+  - excluir uma sessão (Histórico);
+  - excluir a conta (Perfil).
+- Se o sistema mudar o que faz com os dados, o termo precisa mudar junto.
 
 Os gráficos comparam sessões por **movimentos por minuto**, e não pelo total,
 porque sessões de durações diferentes não são comparáveis pelo total. As

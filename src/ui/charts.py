@@ -42,11 +42,11 @@ def style(chart, height=260):
             .configure_legend(labelColor=INK, labelFontSize=12))
 
 
-def stacked_columns(data, x_title, x_field="rotulo", height=260):
-    """Colunas empilhadas por tipo. data: rotulo, tipo, ordem, movimentos (+ dica)."""
+def stacked_columns(data, x_title):
+    """Colunas empilhadas por tipo. data: rotulo, tipo, ordem, movimentos."""
     # Com poucas colunas, largura fixa (fina). Com muitas (ex.: 30 dias), 70% do
     # espaço de cada uma, para não se encostarem numa tela estreita como a do celular.
-    labels = list(dict.fromkeys(data[x_field]))  # na ordem, sem repetir
+    labels = list(dict.fromkeys(data["rotulo"]))  # na ordem, sem repetir
     many = len(labels) > 14
     bar = {"width": alt.RelativeBandSize(0.7)} if many else {"size": BAR_SIZE}
     # Com muitas colunas, só umas 8 datas no eixo (uma a cada step colunas):
@@ -54,20 +54,20 @@ def stacked_columns(data, x_title, x_field="rotulo", height=260):
     step = -(-len(labels) // 8)  # divisão arredondando para cima
     axis = alt.Axis(labelAngle=0, values=labels[::step]) if many else alt.Axis(labelAngle=0)
     chart = alt.Chart(data).mark_bar(stroke=SURFACE, **bar).encode(
-        x=alt.X(f"{x_field}:O", sort=None, title=x_title, axis=axis),
+        x=alt.X("rotulo:O", sort=None, title=x_title, axis=axis),
         y=alt.Y("movimentos:Q", title="Movimentos", axis=alt.Axis(tickMinStep=1)),
         color=kind_color(),
         order=kind_order(),
         # Fresta branca só entre partes que existem: num período sem movimentos a
         # coluna tem altura zero e a borda viraria um risco branco sobre o eixo.
         strokeWidth=alt.condition(alt.datum.movimentos > 0, alt.value(2), alt.value(0)),
-        tooltip=[alt.Tooltip(f"{x_field}:O", title=x_title), alt.Tooltip("tipo:N", title="Tipo"),
+        tooltip=[alt.Tooltip("rotulo:O", title=x_title), alt.Tooltip("tipo:N", title="Tipo"),
                  alt.Tooltip("movimentos:Q", title="Movimentos")],
     )
-    return style(chart, height)
+    return style(chart)
 
 
-def single_columns(data, x_field, y_field, x_title, y_title, tooltip, height=260):
+def single_columns(data, x_field, y_field, x_title, y_title, tooltip):
     """Colunas de uma série só (cor da marca), cantos de cima arredondados."""
     chart = alt.Chart(data).mark_bar(size=BAR_SIZE, color=BRAND, cornerRadiusTopLeft=4,
                                      cornerRadiusTopRight=4).encode(
@@ -75,10 +75,10 @@ def single_columns(data, x_field, y_field, x_title, y_title, tooltip, height=260
         y=alt.Y(f"{y_field}:Q", title=y_title),
         tooltip=tooltip,
     )
-    return style(chart, height)
+    return style(chart)
 
 
-def distribution_bars(data, height=150):
+def distribution_bars(data):
     """Barras deitadas, uma por tipo, com a parte do total escrita na ponta.
 
     data: tipo, movimentos, rotulo (ex.: "54% (190)").
@@ -92,4 +92,4 @@ def distribution_bars(data, height=150):
     bars = base.mark_bar(size=BAR_SIZE, cornerRadiusTopRight=4, cornerRadiusBottomRight=4).encode(
         color=kind_color(legend=False))
     labels = base.mark_text(align="left", dx=6, color=INK, fontSize=12).encode(text="rotulo:N")
-    return style(bars + labels, height)
+    return style(bars + labels, height=150)

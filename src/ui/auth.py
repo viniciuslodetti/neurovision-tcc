@@ -4,6 +4,7 @@ import sqlite3
 import streamlit as st
 
 import database
+from ui import terms
 from ui.images import svg_image
 
 BRAIN_IMG = svg_image("cerebro.svg")
@@ -24,6 +25,9 @@ CSS = """<style>
 .st-key-auth_form h2 { font-size: 1.6rem; }
 /* links "Cadastre-se" / "Faça login" em roxo */
 .st-key-go_signup strong, .st-key-go_login strong { color: #5B21D6; }
+/* títulos do termo menores, para caber na coluna do cadastro */
+.st-key-auth_form [data-testid="stExpander"] h4 { font-size: 1rem; padding: 0.6rem 0 0.2rem; }
+.st-key-auth_form [data-testid="stExpander"] p { font-size: 0.9rem; }
 
 /* O fundo roxo fica na coluna inteira, para cobrir a altura toda do cartão
    mesmo quando o formulário (cadastro) é mais alto que o painel. */
@@ -114,10 +118,20 @@ def signup_form(conn):
         password = st.text_input("Senha", type="password", placeholder="Mín. 6 caracteres")
         confirm = st.text_input("Confirmar senha", type="password",
                                 placeholder="Confirme sua senha")
+        # Consentimento da LGPD: obrigatório para criar a conta (ver ui/terms.py).
+        # O termo fica logo acima do aceite, recolhido, com rolagem própria.
+        with st.expander("Ver o Termo de uso e privacidade", icon=":material/description:"):
+            with st.container(height=280, border=False):
+                st.markdown(terms.TERMS)
+        accepted = st.checkbox("Tenho 18 anos ou mais, li e aceito o Termo de uso e "
+                               "privacidade, inclusive o tratamento dos meus dados de "
+                               "movimentos.", key="signup_terms")
         submitted = st.form_submit_button("Cadastrar", type="primary", width="stretch",
                                           key="signup_submit")
     if submitted:
-        if not name.strip() or "@" not in email:
+        if not accepted:
+            st.error("Para criar a conta, leia e aceite o Termo de uso e privacidade.")
+        elif not name.strip() or "@" not in email:
             st.error("Preencha o nome e um e-mail válido.")
         elif len(password) < 6:
             st.error("A senha precisa ter pelo menos 6 caracteres.")
