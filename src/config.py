@@ -1,7 +1,9 @@
-# Duração da calibração, em segundos. Nesse período a pessoa age normalmente,
-# de frente para a câmera; não precisa ficar parada.
-# TEMPORÁRIO: 3 s para desenvolver com o vídeo de teste (17 s). Valor real: 20.
-CALIBRATION_SECONDS = 3
+# Duração da calibração, em segundos. Nesse período a pessoa fica de frente
+# para a câmera, parada e olhando para ela (como pede a tela da câmera ao vivo).
+# Piscar é normal: o calibrador ignora as piscadas.
+# 5 s: dá umas 80 a 150 amostras (bem acima do mínimo do calibrador) e cabe
+# no vídeo de teste (17 s), sem deixar a pessoa esperando muito ao vivo.
+CALIBRATION_SECONDS = 5
 
 # Limites da piscada, como fração do EAR de olho aberto do usuário.
 # Abaixo de START o olho começou a fechar; abaixo de CLOSED está fechado.
