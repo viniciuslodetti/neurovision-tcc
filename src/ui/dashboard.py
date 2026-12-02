@@ -17,6 +17,15 @@ from ui.session_view import DIRECTION_LABELS, KIND_LABELS, event_from_row, inten
 CUSTOM = "Personalizado"
 PERIODS = {"Últimos 7 dias": 7, "Últimos 30 dias": 30, "Tudo": None, CUSTOM: None}
 
+# O filtro divide a linha com os botões de baixar: opções mais estreitas, e, se
+# mesmo assim não couber, os botões descem para a linha de baixo.
+CSS = """<style>
+.st-key-dashboard_period button { padding-left: 0.7rem; padding-right: 0.7rem; }
+@media (min-width: 641px) {
+    [data-testid="stColumn"]:has(.st-key-dashboard_period) { min-width: 390px; }
+}
+</style>"""
+
 
 def choose_period(first_day):
     """Filtro de período. Devolve (início, fim), ou None enquanto falta a data final."""
@@ -88,12 +97,13 @@ def export_buttons(conn, start, end, numbers, distribution, sessions_df, rows):
                             "seconds_text": stats.clock(numbers["seconds"])},
                            distribution, stats.session_table(sessions_df))
     name = f"neurovision_{start:%Y-%m-%d}_a_{end:%Y-%m-%d}"
-    st.download_button("Baixar PDF", pdf, file_name=f"{name}.pdf", mime="application/pdf",
-                       type="primary", icon=":material/picture_as_pdf:", width="stretch",
-                       key="export_pdf", help="Resumo, tipos de movimento e sessões do período.")
-    st.download_button("Baixar CSV", events_csv(rows), file_name=f"{name}.csv",
-                       mime="text/csv", icon=":material/table:", width="stretch",
-                       key="export_csv", help="Um movimento por linha, para abrir no Excel.")
+    left, right = st.columns(2)
+    left.download_button("Baixar PDF", pdf, file_name=f"{name}.pdf", mime="application/pdf",
+                         type="primary", icon=":material/picture_as_pdf:", width="stretch",
+                         key="export_pdf", help="Resumo, tipos de movimento e sessões do período.")
+    right.download_button("Baixar CSV", events_csv(rows), file_name=f"{name}.csv",
+                          mime="text/csv", icon=":material/table:", width="stretch",
+                          key="export_csv", help="Um movimento por linha, para abrir no Excel.")
 
 
 def show():
@@ -108,8 +118,9 @@ def show():
                 "ao vivo ou enviando um vídeo.")
         return
 
+    st.html(CSS)
     # Um filtro só, em cima de tudo: vale para os cartões, os gráficos e a exportação.
-    filters, export = st.columns([3, 1], vertical_alignment="bottom")
+    filters, export = st.columns(2, vertical_alignment="bottom")
     with filters:
         period = choose_period(min(all_sessions["dia"]))
     if period is None:

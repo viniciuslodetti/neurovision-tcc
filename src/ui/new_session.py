@@ -13,10 +13,10 @@ import streamlit as st
 
 import database
 from monitor import Monitor
-from ui import camera
+from ui import camera, live_panel
 from ui.overlay import draw
 from ui.session_view import show_session
-from ui.stats import clock, number
+from ui.stats import clock
 
 MODES = ["Câmera ao vivo", "Enviar vídeo"]
 
@@ -25,8 +25,14 @@ MODES = ["Câmera ao vivo", "Enviar vídeo"]
 # contagem de frames), reduzida para PREVIEW_WIDTH pixels e em JPEG: o JPEG
 # codifica ~17x mais rápido que o PNG e fica ~8x menor.
 PREVIEW_FPS = 15
-PREVIEW_WIDTH = 640
+PREVIEW_WIDTH = 960
 JPEG_QUALITY = 80
+
+# A prévia preenche a coluna. Vídeo em pé (celular) fica limitado em altura, com
+# faixas escuras dos lados, para não empurrar a página para baixo.
+PREVIEW_CSS = """<style>
+.st-key-preview img { width: 100%; max-height: 70vh; object-fit: contain; background: #170A47; }
+</style>"""
 
 
 def preview_jpeg(frame):
@@ -57,14 +63,15 @@ def run_monitor(path, file_name):
     total_frames = max(int(video.get(cv2.CAP_PROP_FRAME_COUNT)), 1)
 
     # Espaços que vão sendo atualizados durante o processamento.
+    st.html(PREVIEW_CSS)
     left, right = st.columns([2, 1])
     with left:
-        preview = st.empty()
+        with st.container(key="preview"):
+            preview = st.empty()
         progress = st.progress(0.0, text="Carregando os modelos…")
-    with right, st.container(border=True, key="card_live"):
-        status = st.empty()
-        detected = st.empty()
-        rate = st.empty()
+    with right, st.container(border=True, key="card_live", height="stretch"):
+        panel = st.empty()
+    live_panel.show_message(panel, "Iniciando", "Carregando os modelos…")
 
     monitor = Monitor()
     events = []
@@ -88,14 +95,19 @@ def run_monitor(path, file_name):
             if time.perf_counter() - last_preview >= 1 / PREVIEW_FPS:
                 last_preview = time.perf_counter()
                 draw(frame, result)
-                preview.image(preview_jpeg(frame))
+                preview.image(preview_jpeg(frame), width="stretch")
                 progress.progress(min(frame_count / total_frames, 1.0),
                                   text=f"Processando… {clock(timestamp_ms / 1000)}")
-                status.metric("Status", "Calibrando" if calibrated_at is None else "Monitorando")
-                detected.metric("Movimentos detectados", len(events))
-                if calibrated_at is not None and timestamp_ms > calibrated_at:
-                    minutes = (timestamp_ms - calibrated_at) / 60000
-                    rate.metric("Taxa", f"{number(len(events) / minutes)} por minuto")
+                if result.face is None:
+                    hint = "Rosto não encontrado neste trecho do vídeo."
+                elif calibrated_at is None:
+                    hint = "Medindo o seu normal nos primeiros segundos do vídeo."
+                else:
+                    hint = "Contando os movimentos do vídeo."
+                seconds = 0 if calibrated_at is None else (timestamp_ms - calibrated_at) / 1000
+                live_panel.show_numbers(
+                    panel, "Calibrando" if calibrated_at is None else "Monitorando", hint,
+                    events, seconds)
     finally:
         video.release()
         monitor.close()

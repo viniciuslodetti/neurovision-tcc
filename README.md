@@ -65,6 +65,7 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/ui/terms.py` | o Termo de uso e privacidade (LGPD), mostrado no cadastro e no Perfil |
 | `src/ui/new_session.py` | página Nova Sessão: escolhe entre câmera ao vivo e vídeo enviado; no vídeo, roda o núcleo mostrando a prévia e os contadores, e salva a sessão no banco |
 | `src/ui/camera.py` | câmera ao vivo (streamlit-webrtc): cada frame da webcam passa pelo núcleo numa thread separada, a página mostra os contadores e, ao encerrar, salva a sessão |
+| `src/ui/live_panel.py` | o painel ao lado da imagem na Nova Sessão (status, tempo, taxa, contagem por tipo e últimos movimentos), igual nos dois modos |
 | `src/ui/overlay.py` | desenha sobre o frame os pontos do rosto, dos olhos e os ombros, com tamanho proporcional ao vídeo (usado nos dois modos) |
 | `src/ui/history.py` | página Histórico: lista as sessões salvas, mostra os detalhes de uma e exclui |
 | `src/ui/session_view.py` | mostra uma sessão (cartões, gráfico ao longo do tempo e tabela de movimentos); usado pela Nova Sessão e pelo Histórico |
@@ -130,7 +131,7 @@ Depois do login, o menu lateral tem:
     - movimentos por dia separados por tipo (por semana em períodos acima de 31 dias);
     - distribuição entre piscadas, cabeça e ombros;
     - movimentos por minuto em cada sessão.
-  - **Exportação** do período:
+  - **Exportação** do período (PDF e CSV lado a lado, ao lado do filtro):
     - PDF: resumo, tipos e sessões;
     - CSV: um movimento por linha, para o Excel.
 
@@ -143,6 +144,12 @@ Depois do login, o menu lateral tem:
     sessão" ela vai para o banco. O vídeo não é gravado.
   - **Enviar vídeo**: recebe um arquivo, mostra a prévia e os contadores
     enquanto processa, e no fim salva a sessão.
+
+  Nos dois modos, a imagem ocupa a largura da coluna (vídeo em pé fica com
+  faixas escuras dos lados) e o painel ao lado tem a mesma altura. O painel
+  mostra o status, os movimentos detectados, o tempo, a taxa por minuto, uma
+  barra por tipo e os últimos movimentos. Em telas menores ele fica compacto e
+  esconde os últimos movimentos.
 
   Ao vivo, o núcleo processa cerca de 17 a 20 quadros por segundo neste
   computador (o MediaPipe leva ~45 ms por quadro); os quadros que chegam

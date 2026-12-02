@@ -24,9 +24,8 @@ from streamlit_webrtc import WebRtcMode, webrtc_streamer
 import database
 from config import CALIBRATION_SECONDS
 from monitor import Monitor
+from ui import live_panel
 from ui.overlay import draw
-from ui.session_view import count_events
-from ui.stats import clock, number
 
 REFRESH_S = 0.5  # de quanto em quanto tempo os contadores da página são atualizados
 
@@ -149,41 +148,32 @@ def save_pending():
     return True
 
 
-def show_status(snapshot, status, hint, elapsed, detected, rate, kinds):
-    """Atualiza o cartão da direita com os números do momento."""
+def show_status(snapshot, panel):
+    """Atualiza o painel da direita com os números do momento."""
     if snapshot["error"]:
-        status.metric("Status", "Erro")
-        hint.error(f"O processamento parou: {snapshot['error']}")
+        live_panel.show_message(panel, "Erro", f"O processamento parou: {snapshot['error']}")
         return
     calibrated_at = snapshot["calibrated_at"]
     if not snapshot["started"]:
-        status.metric("Status", "Iniciando")
-        hint.caption("Carregando os modelos…")
+        status, hint = "Iniciando", "Carregando os modelos…"
     elif calibrated_at is None:
-        status.metric("Status", "Calibrando")
+        status = "Calibrando"
         if snapshot["face"]:
-            hint.caption(f"Fique parado olhando para a câmera por uns {CALIBRATION_SECONDS} "
-                         "segundos. O sistema está medindo o seu normal.")
+            hint = (f"Fique parado olhando para a câmera por uns {CALIBRATION_SECONDS} "
+                    "segundos. O sistema está medindo o seu normal.")
         else:
-            hint.caption("Rosto não encontrado: centralize o rosto na câmera.")
+            hint = "Rosto não encontrado: centralize o rosto na câmera."
     else:
-        status.metric("Status", "Monitorando")
+        status = "Monitorando"
         if snapshot["face"]:
-            hint.caption("Pode seguir normalmente. Clique em **Encerrar sessão** para salvar.")
+            hint = "Pode seguir normalmente. Clique em “Encerrar sessão” para salvar."
         else:
-            hint.caption("Rosto fora da câmera: os olhos e a cabeça não estão sendo contados.")
+            hint = "Rosto fora da câmera: os olhos e a cabeça não estão sendo contados."
 
-    events = snapshot["events"]
     seconds = 0.0
     if calibrated_at is not None:
         seconds = max(snapshot["timestamp_ms"] - calibrated_at, 0) / 1000
-    elapsed.metric("Tempo monitorado", clock(seconds))
-    detected.metric("Movimentos detectados", len(events))
-    if seconds > 0:
-        rate.metric("Taxa", f"{number(len(events) / (seconds / 60))} por minuto")
-    counts = count_events(events)
-    kinds.caption(" · ".join(f"{title} {sum(counts[kind].values())}" for kind, title in
-                             (("blink", "Piscadas"), ("head", "Cabeça"), ("shoulder", "Ombros"))))
+    live_panel.show_numbers(panel, status, hint, snapshot["events"], seconds)
 
 
 def show():
@@ -199,18 +189,17 @@ def show():
             media_stream_constraints=CAMERA, translations=TEXTS,
             media_toggle_controls=False,  # sem botão de pausar a câmera no meio da sessão
             video_html_attrs={"autoPlay": True, "muted": True, "style": {"width": "100%"}})
-    with right, st.container(border=True, key="card_live"):
-        status, hint = st.empty(), st.empty()
-        elapsed, detected, rate, kinds = st.empty(), st.empty(), st.empty(), st.empty()
+    with right, st.container(border=True, key="card_live", height="stretch"):
+        panel = st.empty()
 
     if not ctx.state.playing:
         # Câmera parada com uma sessão em andamento: foi encerrada agora (ou o
         # usuário saiu da página no meio). Salva e mostra o resultado.
         if save_pending():
             st.rerun()
-        status.metric("Status", "Pronto")
-        hint.caption("Clique em **Iniciar sessão** e permita o acesso à câmera. Nos primeiros "
-                     f"{CALIBRATION_SECONDS} segundos fique parado, olhando para a câmera.")
+        live_panel.show_message(
+            panel, "Pronto", "Clique em “Iniciar sessão” e permita o acesso à câmera. Nos "
+            f"primeiros {CALIBRATION_SECONDS} segundos fique parado, olhando para a câmera.")
         return
 
     st.session_state.last_session = None  # esconde o resultado da sessão anterior
@@ -218,5 +207,5 @@ def show():
     # sessão", o Streamlit recarrega a página e interrompe este laço; na
     # recarga a câmera já está parada e save_pending() salva a sessão.
     while True:
-        show_status(live.snapshot(), status, hint, elapsed, detected, rate, kinds)
+        show_status(live.snapshot(), panel)
         time.sleep(REFRESH_S)
