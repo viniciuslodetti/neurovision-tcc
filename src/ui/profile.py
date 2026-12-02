@@ -4,7 +4,6 @@ Duas colunas: à esquerda, quem é a pessoa (avatar) e a privacidade; à direita
 os formulários de dados e de senha.
 """
 import html
-import sqlite3
 from datetime import datetime
 
 import streamlit as st
@@ -64,7 +63,7 @@ def personal_data(conn, user_id, user):
             return
         try:
             database.update_user(conn, user_id, name.strip(), email)
-        except sqlite3.IntegrityError:
+        except database.IntegrityError:
             st.error("Já existe outra conta com esse e-mail.")
             return
         st.session_state.profile_flash = "Dados atualizados."
@@ -117,7 +116,7 @@ def confirm_delete_account():
 
 def privacy():
     st.markdown("**Privacidade e conta**")
-    st.caption("Seus dados ficam só neste computador e a imagem da câmera não é gravada. "
+    st.caption("A imagem da câmera não é gravada e seus dados não são compartilhados. "
                "Baixe tudo no Dashboard (PDF e CSV) ou exclua a conta quando quiser, "
                "conforme a LGPD.")
     if st.button("Ler o termo", icon=":material/description:",

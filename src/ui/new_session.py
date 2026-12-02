@@ -6,12 +6,12 @@ que é o mesmo nos dois modos.
 import os
 import tempfile
 import time
-from datetime import datetime
 
 import cv2
 import streamlit as st
 
 import database
+import settings
 from monitor import Monitor
 from ui import camera, live_panel
 from ui.overlay import draw
@@ -79,7 +79,7 @@ def run_monitor(path, file_name):
     timestamp_ms = 0.0
     frame_count = 0
     last_preview = 0.0     # quando a prévia foi atualizada (relógio, em segundos)
-    start = datetime.now()
+    start = settings.now()
     try:
         while True:
             ok, frame = video.read()
@@ -111,7 +111,7 @@ def run_monitor(path, file_name):
     finally:
         video.release()
         monitor.close()
-    end = datetime.now()
+    end = settings.now()
 
     session = {"file": file_name, "source": "video", "events": events, "session_id": None,
                "duration_s": None}
