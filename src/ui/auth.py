@@ -1,6 +1,4 @@
 """Telas de login e cadastro."""
-import sqlite3
-
 import streamlit as st
 
 import database
@@ -143,7 +141,7 @@ def signup_form(conn):
                 st.session_state.flash = "Conta criada. Agora é só entrar."
                 go_to("login")
                 st.rerun()
-            except sqlite3.IntegrityError:
+            except database.IntegrityError:
                 st.error("Já existe uma conta com esse e-mail.")
 
     st.button("Já tem uma conta? **Faça login**", type="tertiary", width="stretch",

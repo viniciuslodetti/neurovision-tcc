@@ -1,18 +1,14 @@
-from pathlib import Path
 import cv2
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
-MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "pose_landmarker.task"
+from vision.model_files import model_path
 
 
 class PoseTracker:
     def __init__(self):
-        if not MODEL_PATH.exists():
-            raise FileNotFoundError(f"Modelo não encontrado: {MODEL_PATH} (veja o README)")
-
         options = vision.PoseLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
+            base_options=BaseOptions(model_asset_path=str(model_path("pose_landmarker.task"))),
             # Mesmo modo do rosto: frames em ordem, cada um com seu timestamp.
             running_mode=vision.RunningMode.VIDEO,
             num_poses=1,

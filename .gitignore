@@ -21,6 +21,7 @@ venv/
 videos/
 # modelos do MediaPipe (baixar, ver README)
 models/*.task
+models/*.part
 # o banco SQLite
 data/
 # logs por frame do main.py (em logs/)

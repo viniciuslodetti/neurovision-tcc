@@ -1,8 +1,9 @@
 """Gera o relatório em PDF (biblioteca fpdf2): resumo, tipos e sessões do período."""
-from datetime import datetime
 
 from fpdf import FPDF
 from fpdf.fonts import FontFace
+
+import settings
 
 PURPLE = (91, 33, 214)
 INK = (30, 27, 46)
@@ -51,7 +52,7 @@ def build(user_name, start, end, numbers, distribution, sessions):
     pdf.set_font("Helvetica", "", 10)
     pdf.set_text_color(*MUTED)
     pdf.cell(0, 6, latin(f"{user_name}  |  Período: {start:%d/%m/%Y} a {end:%d/%m/%Y}  |  "
-                         f"Gerado em {datetime.now():%d/%m/%Y %H:%M}"),
+                         f"Gerado em {settings.now():%d/%m/%Y %H:%M}"),
              new_x="LMARGIN", new_y="NEXT")
 
     title(pdf, "Resumo")

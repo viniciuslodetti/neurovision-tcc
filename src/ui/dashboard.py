@@ -4,13 +4,14 @@ Antes havia também uma página Relatórios, que repetia os cartões e os
 gráficos daqui. Ela foi juntada a esta: o que só ela tinha (datas livres,
 movimentos por tipo e exportação em PDF/CSV) agora fica aqui.
 """
-from datetime import date, timedelta
+from datetime import timedelta
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
 import database
+import settings
 from ui import charts, report_pdf, stats
 from ui.session_view import DIRECTION_LABELS, KIND_LABELS, event_from_row, intensity
 
@@ -29,7 +30,7 @@ CSS = """<style>
 
 def choose_period(first_day):
     """Filtro de período. Devolve (início, fim), ou None enquanto falta a data final."""
-    today = date.today()
+    today = settings.now().date()  # "hoje" em Brasília, também no servidor
     period = st.segmented_control("Período", list(PERIODS), default="Últimos 7 dias",
                                   key="dashboard_period") or "Tudo"
     if period == CUSTOM:

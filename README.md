@@ -49,8 +49,9 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
   bloqueado durante movimento rápido da cabeça.
 - **Saída:** contadores na tela, eventos no terminal e um CSV com uma linha
   por frame em `logs/`, para análise e gráficos.
-- **Banco:** SQLite em `data/neurovision.db` (fora do git), seguindo a
-  modelagem em `banco_img/`. Um **usuário** inicia várias **sessões** e cada
+- **Banco:** seguindo a modelagem em `banco_img/`. No computador, SQLite em
+  `data/neurovision.db` (fora do git). Online, PostgreSQL na nuvem, com as
+  mesmas tabelas (ver "Publicar online"). Um **usuário** inicia várias **sessões** e cada
   sessão registra vários **eventos**. A senha é guardada como hash (PBKDF2
   com sal), nunca em texto. Só se salva a sessão cuja calibração terminou.
   A sessão guarda também `duracao_s`, o tempo monitorado depois da
@@ -77,8 +78,11 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/ui/images.py` | lê os desenhos de `assets/` no formato que o Streamlit aceita |
 | `.streamlit/config.toml` | o tema da tela (cores roxas, bordas, fonte) |
 | `src/assets/` | os desenhos da tela (logo, ícones do cérebro e ilustração do cadastro), em SVG |
-| `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos |
+| `src/database.py` | cria o banco e salva/lê usuários, sessões e eventos, em SQLite (computador) ou PostgreSQL (online) |
+| `src/settings.py` | as configurações que mudam online (endereço do banco, TURN) e a hora de Brasília |
 | `src/config.py` | os números que podem ser ajustados |
+| `src/vision/model_files.py` | baixa os modelos do MediaPipe na primeira vez, se faltarem |
+| `requirements.txt` / `packages.txt` | as bibliotecas Python (versões exatas) e as do sistema Linux que o Streamlit Cloud instala |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
 | `src/vision/pose_tracker.py` | fala com o MediaPipe e devolve os pontos do corpo |
 | `src/vision/drawing.py` | desenha os pontos na imagem |
@@ -100,8 +104,9 @@ py -3.11 -m venv .venv
 
 ### Modelos do MediaPipe
 
-Os arquivos `.task` não ficam no git. Baixe os dois e salve em `models/`
-com estes nomes:
+Os arquivos `.task` não ficam no git. O sistema baixa os dois sozinho na
+primeira vez (`src/vision/model_files.py`). Para baixar à mão, salve em
+`models/` com estes nomes:
 
 - `models/face_landmarker.task`:
   https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
@@ -206,8 +211,79 @@ Depois do login, o menu lateral tem:
   - excluir uma sessão (Histórico);
   - excluir a conta (Perfil).
 - Se o sistema mudar o que faz com os dados, o termo precisa mudar junto.
+- Online, o termo avisa que o sistema roda nos Estados Unidos (Streamlit
+  Cloud), ou seja, há transferência internacional de dados (art. 33), e que
+  servidores de conexão (TURN) podem repassar o vídeo sem guardá-lo.
 
 Os gráficos comparam sessões por **movimentos por minuto**, e não pelo total,
 porque sessões de durações diferentes não são comparáveis pelo total. As
 cores dos tipos (roxo, laranja, verde-água) foram escolhidas para continuar
 distinguíveis por pessoas com daltonismo.
+
+## Publicar online (Streamlit Community Cloud)
+
+Online, três coisas mudam em relação ao computador, e o código já trata as três:
+
+- **Banco:** o disco do Streamlit Cloud é apagado a cada reinício do app, então
+  o SQLite perderia as contas. Com a configuração `DATABASE_URL`, o sistema
+  usa um PostgreSQL na nuvem (Supabase), com as mesmas tabelas.
+- **Câmera ao vivo:** o vídeo atravessa a internet, e muitas redes bloqueiam a
+  conexão direta. Um servidor **TURN** (Cloudflare) repassa o vídeo. O envio de
+  vídeo funciona mesmo sem TURN.
+- **Hora:** o servidor usa o horário UTC; o sistema grava tudo no horário de
+  Brasília (`settings.now()`).
+
+O `packages.txt` lista as bibliotecas do Linux que o OpenCV e o MediaPipe
+precisam, e o Streamlit Cloud instala sozinho. Os modelos do MediaPipe são
+baixados no primeiro uso.
+
+### Passo a passo
+
+1. **Banco (Supabase, gratuito).**
+   1. Crie uma conta em https://supabase.com e um projeto novo. Escolha a
+      região **South America (São Paulo)**, para os dados ficarem no Brasil,
+      e anote a senha do banco.
+   2. No projeto, clique em **Connect** e escolha **Session pooler**. Não use
+      a "Direct connection", que só funciona em IPv6.
+   3. Copie o endereço, que começa com `postgresql://postgres.`, e troque
+      `[YOUR-PASSWORD]` pela senha do banco.
+   4. As tabelas são criadas sozinhas no primeiro acesso.
+2. **TURN (Cloudflare, gratuito).** Em https://dash.cloudflare.com, abra
+   **Realtime → TURN Server** e crie uma chave. Anote o **ID da chave**
+   (Turn Token ID) e o **token da API**.
+3. **GitHub:** faça o commit e o push de tudo, incluindo o `requirements.txt`
+   e o `packages.txt`.
+4. **Streamlit Cloud:** em https://share.streamlit.io, clique em **Create app**
+   e escolha o repositório, a branch `main` e o arquivo principal
+   `src/app.py`. Em **Advanced settings**:
+   - em **Python version**, escolha **3.11** (a versão testada);
+   - em **Secrets**, cole o bloco abaixo com os seus valores.
+
+     ```toml
+     DATABASE_URL = "postgresql://postgres.xxxx:SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+     CLOUDFLARE_TURN_KEY_ID = "id-da-chave"
+     CLOUDFLARE_TURN_KEY_API_TOKEN = "token-da-api"
+     ```
+
+   Os segredos ficam só no Streamlit Cloud, nunca no git. No computador eles
+   não são necessários: sem `DATABASE_URL`, o sistema usa o SQLite.
+5. **Deploy.** A primeira instalação leva alguns minutos. Depois, teste:
+   - cadastro e login;
+   - enviar um vídeo, o Dashboard e o Histórico;
+   - a câmera ao vivo, também pelo 4G do celular, porque é ali que o TURN faz
+     diferença.
+
+### Se algo der errado
+
+- **Erro ao abrir o app:** em **Manage app**, no canto da página, aparecem os
+  logs. Confira se a Python version é 3.11.
+- **O banco não conecta:** confira o `DATABASE_URL` (Session pooler, senha
+  certa, sem os colchetes).
+- **A câmera fica em "Connection is taking longer than expected":** o TURN
+  não está configurado ou as chaves estão erradas. Outra opção é um TURN com
+  usuário e senha fixos (por exemplo, o Open Relay da Metered), pelos segredos
+  `TURN_URLS` (endereços separados por vírgula), `TURN_USERNAME` e
+  `TURN_CREDENTIAL`.
+- **O app "dorme":** sem visitas por um tempo, o Streamlit Cloud desliga o app,
+  e ele acorda com um clique. O Supabase gratuito também pausa projetos parados
+  há dias. Abra o sistema alguns minutos antes de apresentar.
