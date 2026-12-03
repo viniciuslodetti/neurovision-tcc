@@ -1,9 +1,10 @@
 from dataclasses import dataclass
+from pathlib import Path
 import cv2
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
-from vision.model_files import model_path
+MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "face_landmarker.task"
 
 
 @dataclass
@@ -15,8 +16,11 @@ class Face:
 
 class FaceTracker:
     def __init__(self):
+        if not MODEL_PATH.exists():
+            raise FileNotFoundError(f"Modelo não encontrado: {MODEL_PATH} (veja o README)")
+
         options = vision.FaceLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path("face_landmarker.task"))),
+            base_options=BaseOptions(model_asset_path=str(MODEL_PATH)),
             # Modo VIDEO: os frames chegam em ordem, cada um com seu timestamp,
             # e o MediaPipe aproveita o frame anterior para rastrear o rosto.
             running_mode=vision.RunningMode.VIDEO,

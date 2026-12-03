@@ -1,15 +1,15 @@
 """Termo de uso e privacidade (LGPD), mostrado no cadastro e no Perfil.
 
-O texto descreve o que o sistema faz de fato, online e instalado num
-computador. Se o sistema mudar (ex.: passar a gravar vídeo, ou trocar de
-hospedagem ou de banco), o termo precisa mudar junto, e a data de UPDATED também.
+O texto descreve o que o sistema faz de fato. Se o sistema mudar (ex.: passar
+a gravar vídeo ou enviar dados para fora deste computador), o termo precisa
+mudar junto, e a data de UPDATED também.
 
 Para criar a conta é obrigatório aceitar o termo, então a data de criação da
 conta (datacria_usuario) é também a data do aceite.
 """
 import streamlit as st
 
-UPDATED = "02/12/2026"
+UPDATED = "19/11/2026"
 
 TERMS = f"""
 *Versão de {UPDATED}*
@@ -40,17 +40,11 @@ Só para mostrar os seus resultados (Dashboard, Histórico e relatórios). Eles
 não são usados para outro fim, não são compartilhados e não são vendidos.
 
 #### Onde ficam e por quanto tempo
-- **Versão online:** o sistema roda nos servidores do Streamlit Community
-  Cloud, nos Estados Unidos, e os dados ficam num banco de dados PostgreSQL na
-  nuvem. Por isso a imagem da câmera ou do vídeo é analisada fora do Brasil
-  (transferência internacional, LGPD art. 33), só durante a análise e sem ser
-  gravada.
-- **Instalado num computador:** os dados ficam no banco de dados desse
-  computador e não são enviados para servidores externos.
-- Para conectar a câmera, servidores de conexão (STUN e TURN) podem repassar
-  o vídeo, criptografado, até o sistema. Eles não guardam a imagem.
-- Os dados não são compartilhados com essas empresas para nenhum outro fim e
-  ficam guardados até você excluir a sessão ou a conta.
+- No banco de dados deste computador. Não são enviados para servidores
+  externos.
+- Para conectar a câmera, o navegador consulta um servidor público de conexão
+  (STUN), que recebe apenas endereços de rede, nunca imagens nem dados.
+- Ficam guardados até você excluir a sessão ou a conta.
 
 #### Seus direitos (LGPD, art. 18)
 - **Acessar e levar seus dados:** Dashboard → *Baixar PDF* e *Baixar CSV*.

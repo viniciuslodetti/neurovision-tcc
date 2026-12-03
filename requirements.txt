@@ -1,26 +1,5 @@
-# Versões exatas, as mesmas testadas no computador de desenvolvimento e no
-# Linux do Streamlit Cloud. Para atualizar uma biblioteca, troque o número e
-# teste de novo antes de publicar.
-
-# Tela
-streamlit==1.66.1
-altair==6.3.0
-pandas==3.1.0
-fpdf2==2.9.0
-
-# Câmera ao vivo (WebRTC)
-streamlit-webrtc==0.79.1
-aiortc==1.16.0
-av==18.1.0
-
-# Visão computacional (o MediaPipe já instala o opencv-contrib-python)
-mediapipe==1.1.0
-opencv-contrib-python==5.0.0.93
-numpy==2.4.6
-
-# Banco PostgreSQL da versão online (no computador o banco é SQLite)
-psycopg[binary]==3.3.9
-psycopg-pool==3.3.3
-
-# Fuso horário de Brasília (o Windows não traz esses dados)
-tzdata==2026.6
+opencv-python
+mediapipe
+streamlit
+fpdf2
+streamlit-webrtc

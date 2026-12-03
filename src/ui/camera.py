@@ -13,6 +13,7 @@ O vídeo não é gravado: só os movimentos vão para o banco.
 """
 import threading
 import time
+from datetime import datetime
 
 import av
 import cv2
@@ -21,7 +22,6 @@ from aiortc.codecs import vpx
 from streamlit_webrtc import WebRtcMode, webrtc_streamer
 
 import database
-import settings
 from config import CALIBRATION_SECONDS
 from monitor import Monitor
 from ui import live_panel
@@ -56,25 +56,6 @@ TEXTS = {
 }
 
 
-def rtc_configuration():
-    """Servidores que ajudam a câmera a se conectar com o servidor do app.
-
-    No seu computador não precisa de nada. Online, o vídeo atravessa a internet
-    e muitas redes (4G, Wi-Fi de faculdade) bloqueiam a conexão direta: um
-    servidor TURN repassa o vídeo. Com TURN_URLS configurado, usa esse TURN;
-    sem ele, o streamlit-webrtc procura sozinho as chaves da Cloudflare (ou da
-    Twilio) e, se não houver nenhuma, usa só o STUN público do Google.
-    """
-    urls = settings.get("TURN_URLS")
-    if not urls:
-        return None
-    return {"iceServers": [
-        {"urls": ["stun:stun.l.google.com:19302"]},
-        {"urls": [url.strip() for url in urls.split(",")],
-         "username": settings.get("TURN_USERNAME"), "credential": settings.get("TURN_CREDENTIAL")},
-    ]}
-
-
 class LiveSession:
     """Estado de uma sessão ao vivo, do primeiro frame até "Encerrar sessão"."""
 
@@ -104,12 +85,12 @@ class LiveSession:
             try:
                 if self.monitor is None:
                     self.monitor = Monitor()
-                    self.started_at = settings.now()
+                    self.started_at = datetime.now()
                 result = self.monitor.process(image, self.next_timestamp(frame))
             except Exception as error:  # ex.: modelo do MediaPipe faltando
                 self.error = str(error)
                 return frame
-            self.last_frame_at = settings.now()
+            self.last_frame_at = datetime.now()
             self.events += result.events
             self.face_seen = result.face is not None
             if result.calibrated_now:
@@ -206,7 +187,6 @@ def show():
         ctx = webrtc_streamer(
             key="camera", mode=WebRtcMode.SENDRECV, video_frame_callback=live.on_frame,
             media_stream_constraints=CAMERA, translations=TEXTS,
-            rtc_configuration=rtc_configuration(),
             media_toggle_controls=False,  # sem botão de pausar a câmera no meio da sessão
             video_html_attrs={"autoPlay": True, "muted": True, "style": {"width": "100%"}})
     with right, st.container(border=True, key="card_live", height="stretch"):
