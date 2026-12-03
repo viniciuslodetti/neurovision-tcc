@@ -6,12 +6,12 @@ que é o mesmo nos dois modos.
 import os
 import tempfile
 import time
+from datetime import datetime
 
 import cv2
 import streamlit as st
 
 import database
-import settings
 from monitor import Monitor
 from ui import camera, live_panel
 from ui.overlay import draw
@@ -27,19 +27,6 @@ MODES = ["Câmera ao vivo", "Enviar vídeo"]
 PREVIEW_FPS = 15
 PREVIEW_WIDTH = 960
 JPEG_QUALITY = 80
-# Online, cada imagem atravessa a internet até o navegador: imagens demais se
-# acumulam na fila e a prévia parece travada. Lá ela é menor e mais espaçada.
-ONLINE_PREVIEW_FPS = 4
-ONLINE_PREVIEW_WIDTH = 640
-ONLINE_JPEG_QUALITY = 70
-LOG_EVERY_S = 5  # de quantos em quantos segundos o andamento vai para o log
-
-
-def preview_settings():
-    """(atualizações por segundo, largura, qualidade do JPEG) da prévia."""
-    if settings.online():
-        return ONLINE_PREVIEW_FPS, ONLINE_PREVIEW_WIDTH, ONLINE_JPEG_QUALITY
-    return PREVIEW_FPS, PREVIEW_WIDTH, JPEG_QUALITY
 
 # A prévia preenche a coluna. Vídeo em pé (celular) fica limitado em altura, com
 # faixas escuras dos lados, para não empurrar a página para baixo.
@@ -48,12 +35,12 @@ PREVIEW_CSS = """<style>
 </style>"""
 
 
-def preview_jpeg(frame, max_width, quality):
+def preview_jpeg(frame):
     """Frame reduzido e codificado em JPEG, pronto para o st.image."""
     height, width = frame.shape[:2]
-    if width > max_width:
-        frame = cv2.resize(frame, (max_width, int(height * max_width / width)))
-    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
+    if width > PREVIEW_WIDTH:
+        frame = cv2.resize(frame, (PREVIEW_WIDTH, int(height * PREVIEW_WIDTH / width)))
+    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])[1].tobytes()
 
 
 def process(upload):
@@ -92,9 +79,7 @@ def run_monitor(path, file_name):
     timestamp_ms = 0.0
     frame_count = 0
     last_preview = 0.0     # quando a prévia foi atualizada (relógio, em segundos)
-    preview_fps, preview_width, quality = preview_settings()
-    started = last_log = time.perf_counter()
-    start = settings.now()
+    start = datetime.now()
     try:
         while True:
             ok, frame = video.read()
@@ -107,17 +92,10 @@ def run_monitor(path, file_name):
             if result.calibrated_now:
                 calibrated_at = timestamp_ms
 
-            if time.perf_counter() - last_log >= LOG_EVERY_S:
-                # Aparece no log do servidor (no Streamlit Cloud, "Manage app"):
-                # mostra se o processamento continua andando e a que velocidade.
-                last_log = time.perf_counter()
-                elapsed = last_log - started
-                print(f"[vídeo] {frame_count}/{total_frames} quadros em {elapsed:.0f} s "
-                      f"({elapsed / frame_count * 1000:.0f} ms por quadro)", flush=True)
-            if time.perf_counter() - last_preview >= 1 / preview_fps:
+            if time.perf_counter() - last_preview >= 1 / PREVIEW_FPS:
                 last_preview = time.perf_counter()
                 draw(frame, result)
-                preview.image(preview_jpeg(frame, preview_width, quality), width="stretch")
+                preview.image(preview_jpeg(frame), width="stretch")
                 progress.progress(min(frame_count / total_frames, 1.0),
                                   text=f"Processando… {clock(timestamp_ms / 1000)}")
                 if result.face is None:
@@ -133,9 +111,7 @@ def run_monitor(path, file_name):
     finally:
         video.release()
         monitor.close()
-    print(f"[vídeo] fim: {frame_count} quadros em {time.perf_counter() - started:.0f} s",
-          flush=True)
-    end = settings.now()
+    end = datetime.now()
 
     session = {"file": file_name, "source": "video", "events": events, "session_id": None,
                "duration_s": None}
