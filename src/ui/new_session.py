@@ -14,6 +14,7 @@ import streamlit as st
 import database
 from monitor import Monitor
 from ui import camera, live_panel
+from ui.access import remote_access
 from ui.overlay import draw
 from ui.session_view import show_session
 from ui.stats import clock
@@ -33,14 +34,6 @@ JPEG_QUALITY = 80
 REMOTE_PREVIEW_FPS = 4
 REMOTE_PREVIEW_WIDTH = 640
 REMOTE_JPEG_QUALITY = 70
-
-
-def remote_access():
-    """True quando a página foi aberta pelo link público, e não pelo localhost."""
-    headers = st.context.headers
-    host = (headers.get("Host") or "").split(":")[0]
-    # O túnel da Cloudflare acrescenta o Cf-Connecting-Ip em toda requisição.
-    return "Cf-Connecting-Ip" in headers or host not in ("localhost", "127.0.0.1", "[::1]")
 
 
 def preview_settings():

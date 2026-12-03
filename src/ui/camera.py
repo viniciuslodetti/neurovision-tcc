@@ -25,6 +25,7 @@ import database
 from config import CALIBRATION_SECONDS
 from monitor import Monitor
 from ui import live_panel
+from ui.access import remote_access
 from ui.overlay import draw
 
 REFRESH_S = 0.5  # de quanto em quanto tempo os contadores da página são atualizados
@@ -32,15 +33,27 @@ REFRESH_S = 0.5  # de quanto em quanto tempo os contadores da página são atual
 # 640x480 basta para o MediaPipe e deixa cada frame rápido de processar.
 CAMERA = {"video": {"width": {"ideal": 640}, "height": {"ideal": 480}}, "audio": False}
 
-# Qualidade da imagem que VOLTA para a tela (já com os desenhos). O codificador
-# de vídeo (VP8) da biblioteca aiortc começa em 250-500 kbps e só sobe aos
-# poucos, então a imagem ficava borrada no começo da sessão. Como o sistema roda
-# no próprio computador (localhost), a rede não é limite: começa em 2 Mbps.
-# Medido com a câmera falsa: imagem bem mais nítida já nos primeiros segundos.
+# Qualidade da imagem que VOLTA para a tela (já com os desenhos), em bits por
+# segundo: (mínimo, inicial, máximo). O codificador de vídeo (VP8) da
+# biblioteca aiortc começa em 250-500 kbps e só sobe aos poucos, então a imagem
+# ficava borrada no começo da sessão. No próprio computador (localhost) a rede
+# não é limite: começa em 2 Mbps e nunca cai abaixo de 1,5 Mbps.
+# Pelo link público a imagem sai pela internet de casa, cujo upload é pequeno:
+# um mínimo de 1,5 Mbps entupia a conexão e a imagem atrasava. Lá valem os
+# valores do aiortc, que se ajustam à velocidade da rede.
 # Não muda a contagem: o núcleo analisa a imagem que chega, não a que volta.
-vpx.MIN_BITRATE = 1_500_000
-vpx.DEFAULT_BITRATE = 2_000_000
-vpx.MAX_BITRATE = 4_000_000
+LOCAL_BITRATE = (1_500_000, 2_000_000, 4_000_000)
+REMOTE_BITRATE = (vpx.MIN_BITRATE, vpx.DEFAULT_BITRATE, vpx.MAX_BITRATE)
+
+
+def set_bitrate(remote):
+    """Escolhe a qualidade da imagem que volta, antes de a câmera conectar.
+
+    Os valores valem para o processo todo; se duas pessoas usarem a câmera ao
+    mesmo tempo, vale o da última que abriu a página.
+    """
+    vpx.MIN_BITRATE, vpx.DEFAULT_BITRATE, vpx.MAX_BITRATE = (
+        REMOTE_BITRATE if remote else LOCAL_BITRATE)
 
 # Textos dos botões e avisos do streamlit-webrtc (o padrão é em inglês).
 TEXTS = {
@@ -182,6 +195,7 @@ def show():
     if live is None or live.closed:
         live = st.session_state.live = LiveSession()
 
+    set_bitrate(remote_access())
     left, right = st.columns([2, 1])
     with left:
         ctx = webrtc_streamer(

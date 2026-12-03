@@ -89,6 +89,7 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/filters.py` | One Euro Filter, que tira o tremor dos ângulos |
 | `src/events.py` | o formato comum de um evento contado |
 | `iniciar_servidor.bat` | liga o app e o Cloudflare Tunnel, que dá um endereço público para acessar de qualquer lugar |
+| `src/ui/access.py` | descobre se a página foi aberta no localhost ou pelo link público, para deixar a imagem mais leve pelo link |
 
 ## Instalação
 
@@ -236,6 +237,9 @@ Cuidados:
 - O endereço muda cada vez que o `.bat` é aberto. O sistema só funciona com
   o computador ligado e as duas janelas abertas; para desligar, feche as duas.
 - O túnel gratuito aceita arquivos de até 100 MB por envio.
+- Pelo link, a imagem da câmera que volta para a tela se ajusta à velocidade
+  da rede (de 0,25 a 1,5 Mbps). No localhost ela fica sempre nítida (de 1,5
+  a 4 Mbps). Um mínimo alto pelo link entupia o upload e a imagem atrasava.
 - A câmera ao vivo de quem acessa de outra rede (por exemplo, 4G) pode não
   conectar, porque o vídeo dela vai direto até este computador, fora do túnel.
 - O termo avisa que, pelo link público, o tráfego passa pela Cloudflare, que
