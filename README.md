@@ -83,6 +83,7 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/config.py` | os números que podem ser ajustados |
 | `src/vision/model_files.py` | baixa os modelos do MediaPipe na primeira vez, se faltarem |
 | `requirements.txt` / `packages.txt` | as bibliotecas Python (versões exatas) e as do sistema Linux que o Streamlit Cloud instala |
+| `iniciar_servidor.bat` | liga o app neste computador e o Cloudflare Tunnel, que dá o endereço público |
 | `src/vision/face_tracker.py` | fala com o MediaPipe e devolve os pontos do rosto |
 | `src/vision/pose_tracker.py` | fala com o MediaPipe e devolve os pontos do corpo |
 | `src/vision/drawing.py` | desenha os pontos na imagem |
@@ -222,8 +223,37 @@ porque sessões de durações diferentes não são comparáveis pelo total. As
 cores dos tipos (roxo, laranja, verde-água) foram escolhidas para continuar
 distinguíveis por pessoas com daltonismo.
 
+## Usar o seu computador como servidor (recomendado)
+
+O jeito principal de deixar o sistema acessível pela internet. O app roda no
+seu computador, com o banco SQLite local, e o **Cloudflare Tunnel** cria um
+endereço público com HTTPS (o navegador só libera a câmera em HTTPS). No
+Streamlit Cloud gratuito o processamento de vídeo ficou lento demais; no
+computador um vídeo de 36 s em Full HD leva uns 50 s.
+
+1. Uma vez só: baixe o `cloudflared-windows-amd64.exe` do GitHub oficial
+   (github.com/cloudflare/cloudflared, em *Releases*) e salve como
+   `tools\cloudflared.exe`, dentro da pasta do projeto. A pasta `tools/` fica
+   fora do git.
+2. Dê dois cliques em `iniciar_servidor.bat`. Ele abre o app numa janela e o
+   túnel em outra.
+3. Na janela do túnel aparece, num quadro, um endereço terminando em
+   `.trycloudflare.com`. É esse que você abre e compartilha.
+
+Cuidados:
+
+- O endereço muda cada vez que o `.bat` é aberto, e o sistema só funciona
+  enquanto o computador estiver ligado, com as duas janelas abertas.
+- O túnel gratuito aceita arquivos de até 100 MB por envio.
+- A câmera ao vivo funciona direto no próprio computador e na mesma rede.
+  Para quem acessa de outra rede (por exemplo, 4G), coloque as chaves do TURN
+  da Cloudflare no `.streamlit/secrets.toml` (`CLOUDFLARE_TURN_KEY_ID` e
+  `CLOUDFLARE_TURN_KEY_API_TOKEN`), sem o `DATABASE_URL`.
+- Os dados ficam só no `data/neurovision.db` deste computador.
+
 ## Publicar online (Streamlit Community Cloud)
 
+Alternativa testada, mas lenta no processamento de vídeo (ver acima).
 Online, três coisas mudam em relação ao computador, e o código já trata as três:
 
 - **Banco:** o disco do Streamlit Cloud é apagado a cada reinício do app, então
