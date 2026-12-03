@@ -28,3 +28,6 @@ data/
 *.csv
 docs/
 CLAUDE.md
+
+# Programa do túnel (cloudflared), baixado à parte
+tools/
