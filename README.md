@@ -88,6 +88,7 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/calibration/calibrator.py` | mede o que é normal para o usuário |
 | `src/filters.py` | One Euro Filter, que tira o tremor dos ângulos |
 | `src/events.py` | o formato comum de um evento contado |
+| `iniciar_servidor.bat` | liga o app e o Cloudflare Tunnel, que dá um endereço público para acessar de qualquer lugar |
 
 ## Instalação
 
@@ -143,7 +144,10 @@ Depois do login, o menu lateral tem:
     espelho) e os contadores se atualizam a cada meio segundo. Em "Encerrar
     sessão" ela vai para o banco. O vídeo não é gravado.
   - **Enviar vídeo**: recebe um arquivo, mostra a prévia e os contadores
-    enquanto processa, e no fim salva a sessão.
+    enquanto processa, e no fim salva a sessão. Pelo link público a prévia é
+    menor e atualizada 4 vezes por segundo (no localhost, até 15): cada
+    imagem sai do computador pela internet, e imagens demais travariam a
+    prévia. A análise usa todos os quadros nos dois casos.
 
   Nos dois modos, a imagem ocupa a largura da coluna (vídeo em pé fica com
   faixas escuras dos lados) e o painel ao lado tem a mesma altura. O painel
@@ -211,3 +215,28 @@ Os gráficos comparam sessões por **movimentos por minuto**, e não pelo total,
 porque sessões de durações diferentes não são comparáveis pelo total. As
 cores dos tipos (roxo, laranja, verde-água) foram escolhidas para continuar
 distinguíveis por pessoas com daltonismo.
+
+## Usar o seu computador como servidor
+
+O app roda neste computador, com o banco SQLite local, e o **Cloudflare
+Tunnel** (gratuito, sem conta) cria um endereço público com HTTPS. O HTTPS é
+necessário porque o navegador só libera a câmera nele. O túnel se conecta ao
+servidor da Cloudflare em São Paulo (Guarulhos).
+
+1. Uma vez só: baixe o `cloudflared-windows-amd64.exe` do GitHub oficial
+   (github.com/cloudflare/cloudflared, em *Releases*) e salve como
+   `tools\cloudflared.exe`. A pasta `tools/` fica fora do git.
+2. Dê dois cliques em `iniciar_servidor.bat`. Ele abre o app numa janela e o
+   túnel em outra.
+3. Na janela do túnel aparece, num quadro, um endereço terminando em
+   `.trycloudflare.com`. É esse que você abre e compartilha.
+
+Cuidados:
+
+- O endereço muda cada vez que o `.bat` é aberto. O sistema só funciona com
+  o computador ligado e as duas janelas abertas; para desligar, feche as duas.
+- O túnel gratuito aceita arquivos de até 100 MB por envio.
+- A câmera ao vivo de quem acessa de outra rede (por exemplo, 4G) pode não
+  conectar, porque o vídeo dela vai direto até este computador, fora do túnel.
+- O termo avisa que, pelo link público, o tráfego passa pela Cloudflare, que
+  só o repassa.

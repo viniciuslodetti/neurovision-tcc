@@ -9,7 +9,7 @@ conta (datacria_usuario) é também a data do aceite.
 """
 import streamlit as st
 
-UPDATED = "19/11/2026"
+UPDATED = "02/12/2026"
 
 TERMS = f"""
 *Versão de {UPDATED}*
@@ -40,8 +40,12 @@ Só para mostrar os seus resultados (Dashboard, Histórico e relatórios). Eles
 não são usados para outro fim, não são compartilhados e não são vendidos.
 
 #### Onde ficam e por quanto tempo
-- No banco de dados deste computador. Não são enviados para servidores
-  externos.
+- No banco de dados do computador onde o sistema roda. Não são enviados para
+  servidores externos.
+- Se você acessa pelo link público (endereço terminado em
+  .trycloudflare.com), a página e o vídeo enviado passam, criptografados,
+  pelo serviço de túnel da Cloudflare até esse computador. A Cloudflare só
+  repassa o tráfego e não guarda o vídeo nem os seus dados.
 - Para conectar a câmera, o navegador consulta um servidor público de conexão
   (STUN), que recebe apenas endereços de rede, nunca imagens nem dados.
 - Ficam guardados até você excluir a sessão ou a conta.

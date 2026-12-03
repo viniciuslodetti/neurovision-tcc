@@ -27,6 +27,27 @@ MODES = ["Câmera ao vivo", "Enviar vídeo"]
 PREVIEW_FPS = 15
 PREVIEW_WIDTH = 960
 JPEG_QUALITY = 80
+# Pelo link público (túnel), cada imagem sai deste computador pela internet:
+# imagens demais se acumulam no upload e a prévia parece travada. Para quem
+# acessa de fora, a prévia é menor e mais espaçada. A análise não muda.
+REMOTE_PREVIEW_FPS = 4
+REMOTE_PREVIEW_WIDTH = 640
+REMOTE_JPEG_QUALITY = 70
+
+
+def remote_access():
+    """True quando a página foi aberta pelo link público, e não pelo localhost."""
+    headers = st.context.headers
+    host = (headers.get("Host") or "").split(":")[0]
+    # O túnel da Cloudflare acrescenta o Cf-Connecting-Ip em toda requisição.
+    return "Cf-Connecting-Ip" in headers or host not in ("localhost", "127.0.0.1", "[::1]")
+
+
+def preview_settings():
+    """(atualizações por segundo, largura, qualidade do JPEG) da prévia."""
+    if remote_access():
+        return REMOTE_PREVIEW_FPS, REMOTE_PREVIEW_WIDTH, REMOTE_JPEG_QUALITY
+    return PREVIEW_FPS, PREVIEW_WIDTH, JPEG_QUALITY
 
 # A prévia preenche a coluna. Vídeo em pé (celular) fica limitado em altura, com
 # faixas escuras dos lados, para não empurrar a página para baixo.
@@ -35,12 +56,12 @@ PREVIEW_CSS = """<style>
 </style>"""
 
 
-def preview_jpeg(frame):
+def preview_jpeg(frame, max_width, quality):
     """Frame reduzido e codificado em JPEG, pronto para o st.image."""
     height, width = frame.shape[:2]
-    if width > PREVIEW_WIDTH:
-        frame = cv2.resize(frame, (PREVIEW_WIDTH, int(height * PREVIEW_WIDTH / width)))
-    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])[1].tobytes()
+    if width > max_width:
+        frame = cv2.resize(frame, (max_width, int(height * max_width / width)))
+    return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
 
 
 def process(upload):
@@ -79,6 +100,7 @@ def run_monitor(path, file_name):
     timestamp_ms = 0.0
     frame_count = 0
     last_preview = 0.0     # quando a prévia foi atualizada (relógio, em segundos)
+    preview_fps, preview_width, quality = preview_settings()
     start = datetime.now()
     try:
         while True:
@@ -92,10 +114,10 @@ def run_monitor(path, file_name):
             if result.calibrated_now:
                 calibrated_at = timestamp_ms
 
-            if time.perf_counter() - last_preview >= 1 / PREVIEW_FPS:
+            if time.perf_counter() - last_preview >= 1 / preview_fps:
                 last_preview = time.perf_counter()
                 draw(frame, result)
-                preview.image(preview_jpeg(frame), width="stretch")
+                preview.image(preview_jpeg(frame, preview_width, quality), width="stretch")
                 progress.progress(min(frame_count / total_frames, 1.0),
                                   text=f"Processando… {clock(timestamp_ms / 1000)}")
                 if result.face is None:
