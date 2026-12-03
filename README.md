@@ -148,7 +148,9 @@ Depois do login, o menu lateral tem:
     espelho) e os contadores se atualizam a cada meio segundo. Em "Encerrar
     sessão" ela vai para o banco. O vídeo não é gravado.
   - **Enviar vídeo**: recebe um arquivo, mostra a prévia e os contadores
-    enquanto processa, e no fim salva a sessão.
+    enquanto processa, e no fim salva a sessão. No computador a prévia é
+    atualizada até 15 vezes por segundo; online, 4 vezes e menor, porque
+    cada imagem atravessa a internet e imagens demais travariam a prévia.
 
   Nos dois modos, a imagem ocupa a largura da coluna (vídeo em pé fica com
   faixas escuras dos lados) e o painel ao lado tem a mesma altura. O painel

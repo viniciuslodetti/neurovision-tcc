@@ -26,6 +26,11 @@ def now():
     return datetime.now(TIMEZONE).replace(tzinfo=None)
 
 
+def online():
+    """True na versão publicada (que usa o PostgreSQL); False no seu computador."""
+    return bool(get("DATABASE_URL"))
+
+
 def get(name):
     """O valor da configuração, ou None se ela não existir."""
     value = os.environ.get(name)
