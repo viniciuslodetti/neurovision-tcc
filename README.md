@@ -286,6 +286,10 @@ baixados no primeiro uso.
   usuário e senha fixos (por exemplo, o Open Relay da Metered), pelos segredos
   `TURN_URLS` (endereços separados por vírgula), `TURN_USERNAME` e
   `TURN_CREDENTIAL`.
+- **A prévia do vídeo enviado parece parada:** em **Manage app**, as linhas
+  `[vídeo]` mostram, a cada 5 s, quantos quadros já foram analisados e quantos
+  ms leva cada um. Se os números sobem, o processamento está andando (o
+  servidor gratuito é mais lento que um computador comum).
 - **O app "dorme":** sem visitas por um tempo, o Streamlit Cloud desliga o app,
   e ele acorda com um clique. O Supabase gratuito também pausa projetos parados
   há dias. Abra o sistema alguns minutos antes de apresentar.
