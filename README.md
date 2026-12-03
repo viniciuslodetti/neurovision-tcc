@@ -89,19 +89,72 @@ vídeo ─► frame + tempo ─► FaceTracker ─► 478 pontos + matriz da cab
 | `src/filters.py` | One Euro Filter, que tira o tremor dos ângulos |
 | `src/events.py` | o formato comum de um evento contado |
 
-## Instalação
+## Instalação (num computador do zero, Windows)
 
-Requer Python 3.11.
+### 1. Programas (uma vez só)
+
+Instale os três. Pelo terminal (PowerShell), um comando por vez:
 
 ```
+winget install -e --id Python.Python.3.11
+winget install -e --id Git.Git
+winget install -e --id Microsoft.VisualStudioCode
+```
+
+Ou pelos sites: python.org (versão **3.11**; no instalador, marque *Add
+python.exe to PATH*), git-scm.com e code.visualstudio.com. Depois de
+instalar, **feche e abra o VS Code de novo**, para ele enxergar o Python e o Git.
+
+Use o Python **3.11**: é a versão testada. Em outras versões alguma
+biblioteca pode não instalar.
+
+### 2. Baixar o projeto e as bibliotecas
+
+No VS Code, abra o terminal (menu *Terminal → New Terminal*) e rode, um por vez:
+
+```
+git clone https://github.com/viniciuslodetti/neurovision-tcc.git
+cd neurovision-tcc
 py -3.11 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+Clone numa pasta de caminho curto, como `Documentos`. Numa pasta muito funda,
+o Windows recusa caminhos de arquivo com mais de 260 caracteres e a
+instalação falha com `No such file or directory`.
+
+A instalação baixa uns 210 MB (ocupa uns 750 MB) e leva alguns minutos. Um
+aviso `WARNING: ... yanked version: 'av'` é esperado: o motivo está no
+`requirements.txt`. Os modelos do MediaPipe (`models/*.task`) já vêm no clone.
+O banco (`data/neurovision.db`) é criado sozinho, vazio, na primeira vez que o
+sistema abre.
+
+Depois, em *File → Open Folder*, abra a pasta `neurovision-tcc` no VS Code.
+
+### 3. Rodar
+
+No terminal do VS Code, dentro da pasta do projeto:
+
+```
+.venv\Scripts\python.exe -m streamlit run src\app.py
+```
+
+O navegador abre em http://localhost:8501. Crie uma conta em *Cadastre-se*.
+Para parar, aperte `Ctrl+C` no terminal.
+
+Se algo der errado:
+
+- **`py` não é reconhecido:** o Python não foi instalado ou o VS Code não foi
+  reaberto depois da instalação.
+- **O Windows bloqueia um arquivo `.pyd` ou `.dll`** (aviso do Smart App
+  Control ou do Defender): rode o comando de novo. Se continuar, a proteção
+  precisa ser ajustada pelo dono do computador.
+- **A câmera não abre:** permita o acesso no aviso do navegador e feche
+  outros programas que estejam usando a webcam.
+
 ### Modelos do MediaPipe
 
-Os arquivos `.task` não ficam no git. Baixe os dois e salve em `models/`
-com estes nomes:
+Os dois arquivos ficam em `models/` e vêm no git. Se precisar baixar de novo:
 
 - `models/face_landmarker.task`:
   https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task

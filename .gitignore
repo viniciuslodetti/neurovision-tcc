@@ -19,8 +19,7 @@ venv/
 # NeuroVision
 # vídeos de teste (grandes e com o rosto do usuário)
 videos/
-# modelos do MediaPipe (baixar, ver README)
-models/*.task
+# (os modelos do MediaPipe, em models/, ficam no git: o clone já funciona)
 # o banco SQLite
 data/
 # logs por frame do main.py (em logs/)
