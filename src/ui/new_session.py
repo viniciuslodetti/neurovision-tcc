@@ -32,6 +32,7 @@ JPEG_QUALITY = 80
 ONLINE_PREVIEW_FPS = 4
 ONLINE_PREVIEW_WIDTH = 640
 ONLINE_JPEG_QUALITY = 70
+LOG_EVERY_S = 5  # de quantos em quantos segundos o andamento vai para o log
 
 
 def preview_settings():
@@ -92,6 +93,7 @@ def run_monitor(path, file_name):
     frame_count = 0
     last_preview = 0.0     # quando a prévia foi atualizada (relógio, em segundos)
     preview_fps, preview_width, quality = preview_settings()
+    started = last_log = time.perf_counter()
     start = settings.now()
     try:
         while True:
@@ -105,6 +107,13 @@ def run_monitor(path, file_name):
             if result.calibrated_now:
                 calibrated_at = timestamp_ms
 
+            if time.perf_counter() - last_log >= LOG_EVERY_S:
+                # Aparece no log do servidor (no Streamlit Cloud, "Manage app"):
+                # mostra se o processamento continua andando e a que velocidade.
+                last_log = time.perf_counter()
+                elapsed = last_log - started
+                print(f"[vídeo] {frame_count}/{total_frames} quadros em {elapsed:.0f} s "
+                      f"({elapsed / frame_count * 1000:.0f} ms por quadro)", flush=True)
             if time.perf_counter() - last_preview >= 1 / preview_fps:
                 last_preview = time.perf_counter()
                 draw(frame, result)
@@ -124,6 +133,8 @@ def run_monitor(path, file_name):
     finally:
         video.release()
         monitor.close()
+    print(f"[vídeo] fim: {frame_count} quadros em {time.perf_counter() - started:.0f} s",
+          flush=True)
     end = settings.now()
 
     session = {"file": file_name, "source": "video", "events": events, "session_id": None,
