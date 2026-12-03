@@ -1,5 +1,19 @@
-opencv-python
-mediapipe
-streamlit
-fpdf2
-streamlit-webrtc
+# Versões exatas, testadas no Python 3.11 (Windows). Instale com:
+#   .venv\Scripts\python -m pip install -r requirements.txt
+# Para trocar uma versão, teste o sistema inteiro de novo.
+
+# Tela
+streamlit==1.66.1
+altair==6.3.0
+pandas==3.1.0
+fpdf2==2.9.0
+
+# Câmera ao vivo (WebRTC)
+streamlit-webrtc==0.79.1
+aiortc==1.16.0
+av==18.1.1
+
+# Visão computacional (o MediaPipe já traz o OpenCV, na versão contrib)
+mediapipe==1.1.0
+opencv-contrib-python==5.0.0.93
+numpy==2.4.6
