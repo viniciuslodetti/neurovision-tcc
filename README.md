@@ -119,9 +119,15 @@ py -3.11 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-A instalação baixa umas 400 MB e leva alguns minutos. Os modelos do MediaPipe
-(`models/*.task`) já vêm no clone. O banco (`data/neurovision.db`) é criado
-sozinho, vazio, na primeira vez que o sistema abre.
+Clone numa pasta de caminho curto, como `Documentos`. Numa pasta muito funda,
+o Windows recusa caminhos de arquivo com mais de 260 caracteres e a
+instalação falha com `No such file or directory`.
+
+A instalação baixa uns 210 MB (ocupa uns 750 MB) e leva alguns minutos. Um
+aviso `WARNING: ... yanked version: 'av'` é esperado: o motivo está no
+`requirements.txt`. Os modelos do MediaPipe (`models/*.task`) já vêm no clone.
+O banco (`data/neurovision.db`) é criado sozinho, vazio, na primeira vez que o
+sistema abre.
 
 Depois, em *File → Open Folder*, abra a pasta `neurovision-tcc` no VS Code.
 
